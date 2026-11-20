@@ -9,7 +9,7 @@ mkdir -p gpsp3ds/gen gpsp3ds/lib/lib gpsp3ds/out
 make platform=ctr PROFILE=1 -j4
 cp gpsp_libretro_ctr.a gpsp3ds/lib/lib/libgpsp.a
 cd gpsp3ds
-companion_icon=res/unbound-dual-icon.png
+companion_icon=res/unbound-dual-hoopa-icon.png
 picasso -o gen/uishader.shbin -h gen/uishader.shbin.h res/uishader.v.pica res/uishader.g.pica
 (cd gen && raw2c uishader.shbin)
 for style in pokedaisy; do
