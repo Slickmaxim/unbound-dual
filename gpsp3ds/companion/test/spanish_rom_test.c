@@ -5,6 +5,7 @@
 #include "../localization.h"
 #include "../vendor/pd_tables.h"
 #include "../vendor/pd_font.h"
+#include "../vendor/pd_icon.h"
 #include <assert.h>
 #include <stdio.h>
 unsigned char ewram[512*1024],iwram[64*1024];
@@ -43,17 +44,19 @@ static void omit_cached_blob(const char*dir,const char*sha,enum pd_blob id){
 int main(int argc,char**argv){
  assert(argc==4);
  // Read baseline RAM with the verified common addresses, while all ROM art,
- // descriptions and lookup tables are taken from the selected Spanish ROM.
+ // descriptions and lookup tables are taken from the selected Spanish or Z-A ROM.
  ram(argv[2],"unbound","ewram",ewram,262144);ram(argv[2],"unbound","iwram",iwram+32768,32768);
  companion_cache_directory(argv[3]);
  assert(cp_adapter_open(argv[1]));assert(companion_supported());
  // Model resident emulator ROM pages, without involving paging or the JIT.
  FILE* rf=fopen(argv[1],"rb");assert(rf);unsigned char* image=malloc(32u*1024u*1024u);assert(image);assert(fread(image,1,32u*1024u*1024u,rf)==32u*1024u*1024u);fclose(rf);
  for(unsigned i=0;i<1024;i++)memory_map_read[4096+i]=image+i*32768;
- assert(S&&S->game.language=='S');
- assert(!strcmp(cp_cube_label(&S->game), "CUBO"));
+ assert(S);
  const struct pd_unbound_profile* profile=pd_unbound_profile(S->game.sha1);assert(profile);
- bool za=!strcmp(S->game.sha1,"d5b312465c0a95bcb6428bd61cc170994a2a65fc");
+ bool english_za=!strcmp(S->game.sha1,"5a4354488753896608125d4dbdaa33451b1fbeb7");
+ assert(S->game.language==(english_za?'E':'S'));
+ assert(!strcmp(cp_cube_label(&S->game), english_za?"CUBE":"CUBO"));
+ bool za=english_za||!strcmp(S->game.sha1,"d5b312465c0a95bcb6428bd61cc170994a2a65fc");
  bool legacy=!strcmp(S->game.sha1,"1104054a3061b35b85b04757fbca5a3686cca60c");
  assert(S->game.cfg->speciesCount==(za?1314:1294));
  assert(S->game.cfg->text->itemsCount==(za?767:729));
@@ -67,23 +70,30 @@ int main(int argc,char**argv){
  memcpy(&ptr,image+0x4323c,4);assert(S->game.cfg->speciesToNational==ptr);
  memcpy(&ptr,image+0x3ea7c,4);assert(S->game.cfg->learnsets==ptr);
  memcpy(&ptr,image+0x9899c,4);assert(S->game.cfg->itemIconTable==ptr);
- assert(!strcmp(S->game.cfg->text->natures[0],"Fuerte"));
- assert(!strcmp(S->game.cfg->text->mapsecs[0x59],legacy?"Ciudad Bellin":"Pueblo Bellin"));
- assert(!strcmp(pd_item_name(&S->game,710),legacy?"Esp. Oxidada":"Espada Oxidada"));
- assert(!strcmp(pd_move_name(&S->game,900,(char[80]){0},80),legacy?"Gigarrosión":"Gigacorros."));
+ assert(!strcmp(S->game.cfg->text->natures[0],english_za?"Hardy":"Fuerte"));
+ assert(!strcmp(S->game.cfg->text->mapsecs[0x59],english_za?"Bellin Town":legacy?"Ciudad Bellin":"Pueblo Bellin"));
+ if(!english_za) assert(!strcmp(pd_item_name(&S->game,710),legacy?"Esp. Oxidada":"Espada Oxidada"));
+ if(!english_za) assert(!strcmp(pd_move_name(&S->game,900,(char[80]){0},80),legacy?"Gigarrosión":"Gigacorros."));
  const struct pd_party_style* style=S->game.entry->partyStyle;assert(style);
  const int party_blobs[]={style->gfx,style->pal,style->slotMain,style->slotNoHp,style->slotEmpty,style->status,style->statusPal,style->font,style->ball,style->ballPal};
  for(unsigned i=0;i<sizeof(party_blobs)/sizeof(party_blobs[0]);i++)assert(pd_romart_blob(&S->game,party_blobs[i]));
  assert(pd_romart_party_ready(&S->game));
  assert(pd_party_art_for(&S->game));
  const struct pd_map_art* map=pd_map_art(&S->game);assert(map&&map->ok&&map->pages>0);
- char name[80];assert(!strcmp(pd_move_name(&S->game,33,name,sizeof(name)),"Placaje"));
- assert(!strcmp(pd_move_name(&S->game,45,name,sizeof(name)),"Gruñido"));
- assert(!strcmp(pd_item_name(&S->game,13),"Poción"));
+ char name[80];assert(!strcmp(pd_move_name(&S->game,33,name,sizeof(name)),english_za?"Tackle":"Placaje"));
+ assert(!strcmp(pd_move_name(&S->game,45,name,sizeof(name)),english_za?"Growl":"Gruñido"));
+ assert(!strcmp(pd_item_name(&S->game,13),english_za?"Potion":"Poción"));
  if(za){
-  assert(!strcmp(pd_item_name(&S->game,729),"Dragonitita"));
-  assert(!strcmp(pd_item_name(&S->game,764),"Crabominablita"));
+  assert(!strcmp(pd_item_name(&S->game,729),english_za?"Dragoninite":"Dragonitita"));
+  assert(!strcmp(pd_item_name(&S->game,764),english_za?"Crabominite":"Crabominablita"));
   assert(*pd_item_description(&S->game,729));
+ }
+ if(english_za){
+  assert(!strcmp(pd_species_name(&S->game,1306,name,sizeof name),"Lucario"));
+  uint32_t pixels[64*64];struct pd_canvas icons;pd_canvas_init(&icons,64,64,pixels);
+  assert(pd_draw_mon_icon(&icons,&S->game,1306,0,0,false));
+  assert(pd_draw_item_icon(&icons,&S->game,729,32,0,false));
+  assert(S->item_profile && S->tm_profile);
  }
  assert(*pd_item_description(&S->game,13));
  assert(*pd_item_description(&S->game,728));
@@ -112,7 +122,7 @@ int main(int argc,char**argv){
  ud_language_set(UD_RUSSIAN);
  assert(pd_card_render(&S->game,&info,false,true,false,russian_card));
  assert(memcmp(card,russian_card,sizeof(card)));
- assert(!strcmp(pd_item_name(&S->game,13),"Poción"));
+ assert(!strcmp(pd_item_name(&S->game,13),english_za?"Potion":"Poción"));
  ud_language_set(0);assert(!strcmp(ud_tr("PARTY"),"PARTY"));
  printf("%s: exact identity, active tables, moves/items, accented glyphs, baseline RAM decode, localized UI; %zu bytes\n",profile->label,companion_memory());
  // Battle fixture is also from English; verify common RAM decoding without writes.
@@ -140,5 +150,5 @@ int main(int argc,char**argv){
  cp_adapter_close();assert(companion_memory()==0);
  puts("Party artwork: native slots/backdrop, old incomplete cache repair, subsequent warm cache PASS");
  free(image);memset(memory_map_read,0,sizeof(memory_map_read));
- puts("ES real-ROM preparation and cleanup PASS (baseline RAM fixture; hardware save testing still required)");
+ puts("Real-ROM preparation and cleanup PASS (baseline RAM fixture; hardware save testing still required)");
 }

@@ -1,4 +1,4 @@
-// Unbound Dual translated ROM profiles; GPL-3.0.
+// Unbound Dual extra ROM profiles; GPL-3.0.
 // Runtime table pointers were verified against the respective ROM's code.
 #include "pd_unbound_profile.h"
 #include <stddef.h>
@@ -6,7 +6,14 @@
 extern const struct pd_text pd_text_unbound_es;
 extern const struct pd_text pd_text_unbound_es_sinza;
 extern const struct pd_text pd_text_unbound_es_2111;
+extern const struct pd_text pd_text_unbound_za;
 static const struct pd_unbound_profile profiles[] = {
+    {
+        "5a4354488753896608125d4dbdaa33451b1fbeb7", "Unbound Z-A (English)",
+        'E', &pd_text_unbound_za,
+        0x095FBC90, 0x0963BC90, 0x09FF7C70, 0x09FE6C64, 0x09FEBE84,
+        0x09FF10A4, 0x09FF252C, 0x096040BC, 0x4EEA4916, 0xC3CEC263, 0xEAEF5632, 0xA431E0C0, 0
+    },
     {
         "d5b312465c0a95bcb6428bd61cc170994a2a65fc", "Unbound ES v1.08",
         'S', &pd_text_unbound_es,

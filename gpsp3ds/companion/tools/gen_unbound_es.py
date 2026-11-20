@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate supported Spanish display tables from the user's ROM, never download a game.
+"""Regenerate Spanish and English Z-A display tables from the user's ROM, never download a game.
 GPL-3.0; based on PokeDaisy's Gen 3/CFRU table formats (see vendor/NOTICE).
 """
 import argparse,hashlib,json,struct
@@ -7,6 +7,7 @@ from pathlib import Path
 # Exact identities only. Addresses were checked against live code references,
 # not just the legacy tables which the Z-A patch leaves behind.
 PROFILES={
+ '5a4354488753896608125d4dbdaa33451b1fbeb7': ('za', 'Z-A (English)', 0x0964C778, 1314, 0x095FBC90, 767, 0x0963BC90),
  'd5b312465c0a95bcb6428bd61cc170994a2a65fc': ('es', 'ES v1.08', 0x0964C778, 1314, 0x095FBC90, 767, 0x0963BC90),
  '117449bd7822fad0db293a4f7e364787e4f8543a': ('es_sinza', 'ES v1.08 sinza', 0x0966A98C, 1294, 0x08876200, 729, 0x099E0C9C),
  '1104054a3061b35b85b04757fbca5a3686cca60c': ('es_2111', 'ES 2.1.1.1', 0x0966A98C, 1294, 0x08876200, 729, 0x099E0C9C),
@@ -20,7 +21,7 @@ CH.update({0xa1+i:str(i) for i in range(10)})
 CH.update({0xf1+i:c for i,c in enumerate('ÄÖÜäöü')})
 def generate(rom):
  sha=hashlib.sha1(rom).hexdigest()
- if sha not in PROFILES:raise ValueError('Unknown Spanish ROM SHA-1 '+sha)
+ if sha not in PROFILES:raise ValueError('Unknown Unbound ROM SHA-1 '+sha)
  tag,label,species_addr,species_count,item_addr,item_count,stats_addr=PROFILES[sha]
  def u16(a):return struct.unpack_from('<H',rom,a-B)[0]
  def u32(a):return struct.unpack_from('<I',rom,a-B)[0]
@@ -53,26 +54,34 @@ def generate(rom):
  types=[text(B+at+4+i*7,7) for i in range(24)]
  assert types[0]=='Normal' and types[23]=='Fairy'
 
- assert species[496]=='Gible' and moves[33][0]=='Placaje' and moves[45][0]=='Gruñido'
- assert items[13]=='Poción' and items[728]=='Roca Hisui'
- if tag=='es':assert items[729]=='Dragonitita' and items[764]=='Crabominablita'
- assert secs[0x59]==('Ciudad Bellin' if tag=='es_2111' else 'Pueblo Bellin') and natures[0]=='Fuerte'
+ assert species[496]=='Gible'
+ if tag=='za':
+  assert moves[33][0]=='Tackle' and moves[45][0]=='Growl'
+  assert items[13]=='Potion' and items[728]=='Hisui Rock'
+  assert items[729]=='Dragoninite' and items[764]=='Crabominite'
+  assert secs[0x59]=='Bellin Town' and natures[0]=='Hardy'
+ else:
+  assert moves[33][0]=='Placaje' and moves[45][0]=='Gruñido'
+  assert items[13]=='Poción' and items[728]=='Roca Hisui'
+  if tag=='es':assert items[729]=='Dragonitita' and items[764]=='Crabominablita'
+  assert secs[0x59]==('Ciudad Bellin' if tag=='es_2111' else 'Pueblo Bellin') and natures[0]=='Fuerte'
+ prefix = 'za' if tag == 'za' else 'es'
  q=lambda s:json.dumps(s,ensure_ascii=False)
  lines=['// Generated from user-provided Unbound '+label+' by tools/gen_unbound_es.py.', '// SHA-1: '+sha+'; display text/metadata only, no graphics or ROM binary.', '#include "pd_tables.h"']
- for name,values,count in [('es_species',species,species_count),('es_items',items,item_count),('es_mapsecs',secs,197)]:
+ for name,values,count in [(f'{prefix}_species',species,species_count),(f'{prefix}_items',items,item_count),(f'{prefix}_mapsecs',secs,197)]:
   lines += [f'static const char* const {name}[{count}] = {{']+[f' [{i}] = {q(s)},' for i,s in values.items()]+['};']
- lines+=['static const struct pd_move_info es_moves[923] = {']+[f' [{i}] = {{ {q(n)}, {t}, {p} }},' for i,(n,t,p) in moves.items()]+['};']
- lines+=[f'static const uint8_t es_gender[{species_count}] = {{']+[f' {rom[stats_addr-B+i*28+16]},' for i in range(species_count)]+['};']
- lines+=[f'static const uint8_t es_types[{species_count}][2] = {{']+[f' {{ {rom[stats_addr-B+i*28+6]}, {rom[stats_addr-B+i*28+7]} }},' for i in range(species_count)]+['};']
- lines+=['static const char* const es_natures[25] = {']+[' '+q(s)+',' for s in natures]+['};']
- lines+=['static const struct pd_type_pair es_chart[] = {']+[f' {{ {a}, {b}, {v} }},' for a,b,v in chart]+['};']
- lines+=['static const char* const es_type_names[24] = {']+[' '+q(s)+',' for s in types]+['};']
+ lines+=[f'static const struct pd_move_info {prefix}_moves[923] = {{']+[f' [{i}] = {{ {q(n)}, {t}, {p} }},' for i,(n,t,p) in moves.items()]+['};']
+ lines+=[f'static const uint8_t {prefix}_gender[{species_count}] = {{']+[f' {rom[stats_addr-B+i*28+16]},' for i in range(species_count)]+['};']
+ lines+=[f'static const uint8_t {prefix}_types[{species_count}][2] = {{']+[f' {{ {rom[stats_addr-B+i*28+6]}, {rom[stats_addr-B+i*28+7]} }},' for i in range(species_count)]+['};']
+ lines+=[f'static const char* const {prefix}_natures[25] = {{']+[' '+q(s)+',' for s in natures]+['};']
+ lines+=[f'static const struct pd_type_pair {prefix}_chart[] = {{']+[f' {{ {a}, {b}, {v} }},' for a,b,v in chart]+['};']
+ lines+=[f'static const char* const {prefix}_type_names[24] = {{']+[' '+q(s)+',' for s in types]+['};']
  lines += [f'const struct pd_text pd_text_unbound_{tag} = {{',
- f'.species=es_species,.speciesCount={species_count},.items=es_items,.itemsCount={item_count},',
- '.moves=es_moves,.movesCount=923,.speciesTypes=es_types,',
- f'.speciesTypesCount={species_count},.genderRatios=es_gender,.genderRatiosCount={species_count},',
- '.typeNames=es_type_names,.typeNamesCount=24,.typeChart=es_chart,.typeChartCount=131,',
- '.mapsecs=es_mapsecs,.mapsecsCount=197,.mapsecsRom=true,.natures=es_natures,','};']
+ f'.species={prefix}_species,.speciesCount={species_count},.items={prefix}_items,.itemsCount={item_count},',
+ f'.moves={prefix}_moves,.movesCount=923,.speciesTypes={prefix}_types,',
+ f'.speciesTypesCount={species_count},.genderRatios={prefix}_gender,.genderRatiosCount={species_count},',
+ f'.typeNames={prefix}_type_names,.typeNamesCount=24,.typeChart={prefix}_chart,.typeChartCount=131,',
+ f'.mapsecs={prefix}_mapsecs,.mapsecsCount=197,.mapsecsRom=true,.natures={prefix}_natures,','};']
  return '\n'.join(lines)+'\n'
 if __name__=='__main__':
  p=argparse.ArgumentParser(description=__doc__)

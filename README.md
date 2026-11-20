@@ -84,12 +84,13 @@ To choose a different ROM, open **MENU → System → Unbound ROM**. A missing o
 | Item | Value |
 | --- | --- |
 | Application Title ID | `000400000BAC8200` |
-| Companion CIA version | `0.1.7` |
+| Companion CIA version | `0.1.8` (Z-A preview) |
 | Base emulator | gpSP 3D v0.1.7 |
 
 | Supported ROM | SHA-1 |
 | --- | --- |
 | Unbound 2.1.1.1 English | `b4776b82a4c7915d0fadeaa27e013523f99dfd94` |
+| Unbound Z-A (English) | `5a4354488753896608125d4dbdaa33451b1fbeb7` |
 | Unbound ES v1.08 | `d5b312465c0a95bcb6428bd61cc170994a2a65fc` |
 | Unbound ES v1.08 sinza | `117449bd7822fad0db293a4f7e364787e4f8543a` |
 | Unbound ES 2.1.1.1 | `1104054a3061b35b85b04757fbca5a3686cca60c` |

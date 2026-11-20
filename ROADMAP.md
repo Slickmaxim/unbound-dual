@@ -233,3 +233,5 @@ Sonic Advance 1 and 2, Ace Combat Advance, Asterix, Downhill Jam, Pokémon Emera
 - v0.2.1 includes the Test 17 changes. The app reports v0.2.1 and the CIA uses package version 0.1.7, so Test 17 can detect and install the public release. Hardware update installation remains to be tested.
 
 - The inventory tab uses CUBE, CUBO or КУБ according to the ROM. Speed → Show FPS adds an optional top-left emulation FPS overlay, including fast-forward frames, and saves the setting. The FPS counter has CPU and GPU rendering paths. Hardware measurements are pending.
+
+- Added the exact English Unbound Z-A ROM profile with the expanded species, move and item data. The Z-A preview raises the CIA title version to 0.1.8 for in-place installation with the Hoopa icon and retains the existing Title ID.

@@ -1,4 +1,4 @@
-// Exact translated ROM profiles for Unbound Dual. GPL-3.0.
+// Exact additional ROM profiles for Unbound Dual. GPL-3.0.
 #ifndef PD_UNBOUND_PROFILE_H
 #define PD_UNBOUND_PROFILE_H
 #include <stdint.h>

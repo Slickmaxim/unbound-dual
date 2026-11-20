@@ -3328,7 +3328,7 @@ static void menu_build(int tab)
          else
             snprintf(about, sizeof(about), FRONTEND_NAME
 #ifdef CP_ENABLED
-                     " v" UPDATE_VERSION
+                     " v" UPDATE_VERSION " Z-A preview"
 #else
                      " " GPSP3D_VERSION
 #endif
