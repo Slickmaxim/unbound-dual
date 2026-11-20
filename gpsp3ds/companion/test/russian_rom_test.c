@@ -37,6 +37,8 @@ int main(int argc, char** argv) {
         return 1;
     }
     assert(S->game.language == 'R' && S->game.cfg->cyrillic);
+    ud_language_set(UD_ENGLISH);
+    assert(!strcmp(cp_cube_label(&S->game), "КУБ"));
     assert(S->item_profile && S->tm_profile);
     const struct pd_party_style* style = S->game.entry->partyStyle;
     const int party_blobs[] = {style->gfx, style->pal, style->slotMain, style->slotNoHp, style->slotEmpty,

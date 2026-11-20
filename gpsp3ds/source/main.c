@@ -1,4 +1,5 @@
 #include "fast_forward.h"
+#include "fps_overlay.h"
 #ifdef CP_ENABLED
 #include "../companion/localization.h"
 #include "../companion/bag_refresh.h"
@@ -197,6 +198,8 @@ static int opt_frameskip = 1; /* 0 = off, 1 = auto (skip drawing a frame core 2 
 static int opt_ff_toggle = 0;
 static int opt_ff_speed = 1;
 static int ff_indicator_speed; /* atomically read by the presentation threads */
+static int opt_show_fps;
+static int fps_indicator = FPS_HIDDEN;
 static bool ff_on;               /* toggle mode: fast forward is on */
 static int opt_rtc;           /* real-time clock: 0 Auto (the core decides), 1 On, 2 Off */
 static int opt_update = 1;    /* check GitHub for a newer release at startup */
@@ -478,6 +481,8 @@ static void config_load(void)
          set_ext(eq);
       else if (!strcmp(line, "frame_skip"))
          opt_frameskip = atoi(eq) ? 1 : 0;
+      else if (!strcmp(line, "show_fps"))
+         opt_show_fps = atoi(eq) != 0;
       else if (!strcmp(line, "ff_toggle"))
          opt_ff_toggle = atoi(eq) ? 1 : 0;
       else if (!strcmp(line, "ff_speed"))
@@ -574,6 +579,7 @@ static void config_save(void)
    fprintf(f,"interface_language=%s\n",ud_language_code());
    fprintf(f,"companion_dark=%d\ncompanion_filter=%d\ncompanion_rom=%s\n",opt_cp_dark,opt_cp_smooth,opt_cp_rom);
 #endif
+   fprintf(f, "show_fps=%d\n", opt_show_fps);
    /* no menu entries for these: written even when empty so they can be found */
    fprintf(f, "save_dir=%s\nstate_dir=%s\nsave_ext=%s\n", opt_save_dir, opt_state_dir, opt_save_ext);
    {
@@ -844,6 +850,7 @@ static void blit_to_top(const u16 *src, unsigned pitch, gfx3dSide_t side)
    }
    ff_badge_blit(fb,FW,x0,scaled ? 0 : TOP_Y0,W,scaled ? TOP_H : GBA_H,
                  __atomic_load_n(&ff_indicator_speed,__ATOMIC_RELAXED));
+   fps_badge_blit(fb, FW, __atomic_load_n(&fps_indicator, __ATOMIC_RELAXED));
 }
 
 /* ------------------------------------------------------------------ */
@@ -863,13 +870,34 @@ static C3D_Tex           gpu_tex[2];
 static u16              *gpu_stage[2]; /* 256 x 160, linear memory */
 
 static int opt_smooth_fwd(void);
-/* Crisp scaling ("sharp bilinear"): the frame is first enlarged to exactly
- * 2x with hard pixel edges, then that is scaled to the screen with linear
- * filtering. Every GBA pixel comes out the same size with only a hairline
- * of blending at its edges (plain nearest scaling to 1.5x makes some pixels
- * one screen pixel wide and others two). */
 /* Keep initialization on the CPU. Waiting for a synchronous GSP transfer
  * here can leave both screens black before frame submission even starts. */
+static unsigned badge_texel(unsigned width, unsigned height, unsigned x, unsigned y)
+{
+   // The shader samples the same vertically flipped Morton tiles as game textures.
+   unsigned ty = height - 1 - y;
+   unsigned tile = (ty >> 3) * (width >> 3) + (x >> 3);
+   unsigned within = (x & 1) | ((ty & 1) << 1) | ((x & 2) << 1) |
+                     ((ty & 2) << 2) | ((x & 4) << 2) | ((ty & 4) << 3);
+   return tile * 64 + within;
+}
+static C3D_Tex gpu_fps_tex;
+static bool gpu_fps_ok;
+static void gpu_fps_init(void)
+{
+   if (!C3D_TexInit(&gpu_fps_tex, FPS_ATLAS_W, FPS_BADGE_H, GPU_RGB565))
+      return;
+   C3D_TexSetFilter(&gpu_fps_tex, GPU_NEAREST, GPU_NEAREST);
+   C3D_TexSetWrap(&gpu_fps_tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+   u16 *pixels = gpu_fps_tex.data;
+   for (unsigned y = 0; y < FPS_BADGE_H; ++y)
+      for (unsigned x = 0; x < FPS_ATLAS_W; ++x)
+         pixels[badge_texel(FPS_ATLAS_W, FPS_BADGE_H, x, y)] =
+            fps_glyph_pixel(x / FPS_GLYPH_W, x % FPS_GLYPH_W, y);
+   C3D_TexFlush(&gpu_fps_tex);
+   gpu_fps_ok = true;
+}
+
 static C3D_Tex gpu_ff_tex[3];
 static bool gpu_ff_ok;
 static void gpu_ff_init(void)
@@ -882,16 +910,9 @@ static void gpu_ff_init(void)
       C3D_TexSetFilter(tex,GPU_NEAREST,GPU_NEAREST);
       C3D_TexSetWrap(tex,GPU_CLAMP_TO_EDGE,GPU_CLAMP_TO_EDGE);
       u16 *pixels=tex->data;
-      for (unsigned y=0;y<height;y++) {
-         // Match the vertical flip used by the GPU transfers of game textures.
-         unsigned ty=height-1-y;
-         for (unsigned x=0;x<width;x++) {
-            unsigned tile=(ty>>3)*(width>>3)+(x>>3);
-            unsigned within=(x&1) | ((ty&1)<<1) | ((x&2)<<1) |
-                 ((ty&2)<<2) | ((x&4)<<2) | ((ty&4)<<3);
-            pixels[tile*64+within]=ff_badge_pixel(i+1,x,y);
-         }
-      }
+      for (unsigned y = 0; y < height; ++y)
+         for (unsigned x = 0; x < width; ++x)
+            pixels[badge_texel(width, height, x, y)] = ff_badge_pixel(i + 1, x, y);
       C3D_TexFlush(tex);
    }
    gpu_ff_ok=true;
@@ -950,6 +971,11 @@ static bool    gpu_ov_tex_ok, gpu_ov_have;
 static int     gpu_ov_w, gpu_ov_h;
 static char    gpu_ov_from[300];   /* which file is loaded */
 
+/* Crisp scaling ("sharp bilinear"): the frame is first enlarged to exactly
+ * 2x with hard pixel edges, then that is scaled to the screen with linear
+ * filtering. Every GBA pixel comes out the same size with only a hairline
+ * of blending at its edges (plain nearest scaling to 1.5x makes some pixels
+ * one screen pixel wide and others two). */
 static C3D_Tex           gpu_up_tex[2];
 static C3D_RenderTarget *gpu_up[2];
 static bool              gpu_up_ok;
@@ -1033,6 +1059,7 @@ static bool gpu_init(void)
    if (!ctrInitGpu())
       return false;
    gpu_ff_init();
+   gpu_fps_init();
    if (gpu_up_ok)
    {
       C3D_FrameBegin(0);
@@ -1228,6 +1255,7 @@ static void gpu_submit(void)
    const s16 *r = wide ? rect_wide[opt_display] : rect[opt_display];
    const s16 screen_w = wide ? TOP_W * 2 : TOP_W;
    const int ff_speed=__atomic_load_n(&ff_indicator_speed,__ATOMIC_RELAXED);
+   const int fps = __atomic_load_n(&fps_indicator, __ATOMIC_RELAXED);
    int uploads = gpu_staged_uploads, eyes = (stereo_mode && !wide) ? 2 : 1, e;
    /* The 3x-wide pass is retained for Sharp scaling on wide 2D output. */
    bool sharp3 = opt_smooth == 0 && opt_display != 0 && gpu_wup_ok;
@@ -1306,6 +1334,18 @@ static void gpu_submit(void)
          /* over the whole screen, at screen depth in 3D */
          ctrActivateTexture(&gpu_ov_tex);
          ctrAddRectEx(0xFFFFFFFF, 0, 0, screen_w, TOP_H, 0, 0, gpu_ov_w, gpu_ov_h, 0);
+         ctrFlushBatch();
+      }
+      if (fps != FPS_HIDDEN && gpu_fps_ok)
+      {
+         uint8_t glyphs[FPS_BADGE_CELLS];
+         fps_badge_glyphs(fps, glyphs);
+         int sx = wide ? 2 : 1;
+         ctrActivateTexture(&gpu_fps_tex);
+         for (int i = 0; i < FPS_BADGE_CELLS; ++i)
+            ctrAddRectEx(0xFFFFFFFF, (4 + i * FPS_GLYPH_W) * sx, 4,
+                         FPS_GLYPH_W * sx, FPS_BADGE_H,
+                         glyphs[i] * FPS_GLYPH_W, 0, FPS_GLYPH_W, FPS_BADGE_H, 0);
          ctrFlushBatch();
       }
       if (ff_speed && gpu_ff_ok) {
@@ -3000,7 +3040,7 @@ enum {
    /* 3D */
    M_3D, M_3DPCT, M_3DMETHOD, M_3DSMART, M_3DSTYLE, M_L0, M_L1, M_L2, M_L3, M_SPRITE, M_FOCUS, M_TILT, M_GAPFILL, M_PERGAME, M_3DRESET,
    /* Speed */
-   M_SKIP, M_ASTRETCH, M_FFMODE, M_FFSPEED,
+   M_SKIP, M_ASTRETCH, M_FFMODE, M_FFSPEED, M_SHOW_FPS,
    /* Keys */
    M_KPERGAME, M_K0, M_K1, M_K2, M_K3, M_K4, M_K5, M_K6, M_K7, M_K8, M_K9, M_KRESET,
    /* System */
@@ -3178,6 +3218,7 @@ static void menu_build(int tab)
          break;
       }
       case 3:
+         mrow_toggle(M_SHOW_FPS, "Show FPS", opt_show_fps, "Show emulation FPS on the top screen.");
          mrow_choice(M_SKIP, "Frame skip", opt_frameskip ? "Auto" : "Off", "Auto: if a frame can't be drawn in time,\nskip drawing it so the game stays at 60.");
          mrow_choice(M_ASTRETCH, "Audio when slow", opt_audio_stretch ? "Stretch" : "Normal", "Stretch: if the game runs slow, slow the\nsound down instead of crackling.");
          {
@@ -3412,6 +3453,7 @@ static const char *menu_change(int id, int dir, bool has_value, int value)
          d3_pergame = true;
          profile_save();
          break;
+      case M_SHOW_FPS: opt_show_fps ^= 1; break;
       case M_SKIP:     opt_frameskip ^= 1; break;
       case M_ASTRETCH: opt_audio_stretch ^= 1; break;
       case M_FFMODE:   opt_ff_toggle ^= 1; ff_on = false; break;
@@ -3983,6 +4025,8 @@ static void run_game(void)
 {
    __atomic_store_n(&ff_indicator_speed,0,__ATOMIC_RELAXED);
    u64 t_frame0 = svcGetSystemTick(), t_win0 = t_frame0;
+   struct fps_sample fps_window = { .start = t_frame0 };
+   __atomic_store_n(&fps_indicator, opt_show_fps ? FPS_WAIT : FPS_HIDDEN, __ATOMIC_RELAXED);
    u64 t_core = 0, t_wait = 0, t_rest = 0;
    u64 c2_draw_us = 0, c2_copy_us = 0, c2_wait_us = 0;
    u32 prev_underruns = audio_underruns, prev_drops = audio_drops;
@@ -4020,6 +4064,7 @@ static void run_game(void)
    if (GPU_ACTIVE && video_thread_enabled)
       gpu_guard_set("the first frames of a game");
    clear_top();
+   fps_window.start = svcGetSystemTick();
    skip_heavy = false;
    skip_phase = 0;
    work_ms_avg = 16.0f;
@@ -4086,6 +4131,7 @@ static void run_game(void)
       if (open_menu)
       {
          __atomic_store_n(&ff_indicator_speed,0,__ATOMIC_RELAXED);
+         __atomic_store_n(&fps_indicator, FPS_HIDDEN, __ATOMIC_RELAXED);
          frame_present_deferred();
          guide_save_pos();
          if (!game_menu())
@@ -4101,6 +4147,8 @@ static void run_game(void)
          clear_top();
          skip_phase = 0;
          t_frame0 = t_win0 = svcGetSystemTick();
+         fps_window = (struct fps_sample){.start = t_frame0};
+         __atomic_store_n(&fps_indicator, opt_show_fps ? FPS_WAIT : FPS_HIDDEN, __ATOMIC_RELAXED);
          t_core = t_wait = t_rest = 0;
          c2_draw_us = c2_copy_us = c2_wait_us = 0;
          t_blit_acc = 0;
@@ -4152,6 +4200,7 @@ static void run_game(void)
          emu_ms_avg += (emu - emu_ms_avg) * 0.05f;
       }
 
+      unsigned emulated_frames = 1;
       /* N-1 extra silent frames make the selected N-times speed. */
       {
          if (ff)
@@ -4165,6 +4214,7 @@ static void run_game(void)
                extra++;
             }
             ff_extra_win += extra;
+            emulated_frames += extra;
          }
          if (ff != ff_shown)
          {
@@ -4240,7 +4290,14 @@ static void run_game(void)
       }
       if (video_thread_enabled)
          c2_wait_us += video_thread_last_wait_us();
-      t_wait += svcGetSystemTick() - t2;
+      u64 frame_end = svcGetSystemTick();
+      t_wait += frame_end - t2;
+      if (opt_show_fps)
+      {
+         int fps = fps_sample_update(&fps_window, frame_end, emulated_frames, SYSCLOCK_ARM11);
+         if (fps != FPS_HIDDEN)
+            __atomic_store_n(&fps_indicator, fps, __ATOMIC_RELAXED);
+      }
       frames++;
       frames_total++;
       turbo_tick++;
@@ -4343,6 +4400,7 @@ static void run_game(void)
       }
    }
    __atomic_store_n(&ff_indicator_speed,0,__ATOMIC_RELAXED);
+   __atomic_store_n(&fps_indicator, FPS_HIDDEN, __ATOMIC_RELAXED);
 }
 
 /* Started with a game (forwarders / HOME Menu shortcuts pass the ROM path

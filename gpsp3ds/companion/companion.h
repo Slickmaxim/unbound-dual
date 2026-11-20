@@ -12,6 +12,8 @@ void companion_options(bool dark,bool smooth);
 void companion_cache_directory(const char *directory);
 const char *companion_cache_status(void);
 bool companion_supported(void);
+struct pd_game;
+const char *cp_cube_label(const struct pd_game *game);
 const char *companion_error(void);
 // RAM polling is independent of the Bag scroll redraw timer.
 bool companion_update(uint64_t now_us);

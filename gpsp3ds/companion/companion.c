@@ -443,7 +443,7 @@ static void native_draw(void){
         if(u->overlay==PD_OVERLAY_PLACES)ui_places_overlay(u,&c,&S->game);else ui_map_tab(u,&c,&S->game,s,&host);
         for(int i=0;i<320*208;++i){uint32_t v=S->pixels[i];ui_canvas[i]=UI_RGB(v>>16,v>>8,v);}
     }
-    static const char*names[]={"PARTY","BAG","MAP","MENU"};
+    const char*names[]={"PARTY",cp_cube_label(&S->game),"MAP","MENU"};
     for(int i=0;i<4;++i){int x=4+i*79;ui_rrect(x,212,75,25,5,UI_RGB(36,49,69));ui_text_center(&ui_font_small,x+37,218,names[i],UI_RGB(220,230,244));ui_add_hit(u,x,212,75,25,9000+i);}
 }
 #endif

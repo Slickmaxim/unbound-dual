@@ -51,6 +51,7 @@ int main(int argc,char**argv){
  FILE* rf=fopen(argv[1],"rb");assert(rf);unsigned char* image=malloc(32u*1024u*1024u);assert(image);assert(fread(image,1,32u*1024u*1024u,rf)==32u*1024u*1024u);fclose(rf);
  for(unsigned i=0;i<1024;i++)memory_map_read[4096+i]=image+i*32768;
  assert(S&&S->game.language=='S');
+ assert(!strcmp(cp_cube_label(&S->game), "CUBO"));
  const struct pd_unbound_profile* profile=pd_unbound_profile(S->game.sha1);assert(profile);
  bool za=!strcmp(S->game.sha1,"d5b312465c0a95bcb6428bd61cc170994a2a65fc");
  bool legacy=!strcmp(S->game.sha1,"1104054a3061b35b85b04757fbca5a3686cca60c");
@@ -94,7 +95,7 @@ int main(int argc,char**argv){
  const char*marks="áéíóúÁÉÍÓÚñÑüÜ¿¡";
  for(const unsigned char*p=(const unsigned char*)marks;*p;){unsigned cp=*p++;if(cp>=0xc0)cp=(cp&31)<<6|(*p++&63);assert(pd_font_glyph(cp)->codepoint==cp);}
  uint32_t a[100*20]={0},b[100*20]={0};struct pd_canvas ca,cb;pd_canvas_init(&ca,100,20,a);pd_canvas_init(&cb,100,20,b);
- ud_language_set(0);pd_text_fit_raw(&ca,0,0,100,"BAG",0xffffff,PD_NO_SHADOW);ud_language_set(1);pd_text_fit_raw(&cb,0,0,100,"BAG",0xffffff,PD_NO_SHADOW);assert(!memcmp(a,b,sizeof(a)));
+ ud_language_set(0);pd_text_fit_raw(&ca,0,0,100,"CUBE",0xffffff,PD_NO_SHADOW);ud_language_set(1);pd_text_fit_raw(&cb,0,0,100,"CUBE",0xffffff,PD_NO_SHADOW);assert(!memcmp(a,b,sizeof(a)));
  assert(companion_update(1));assert(S->snap.partyCount==1&&S->snap.party[0].species==496&&S->snap.party[0].hp==34);
  companion_options(true,false);
  ud_language_set(0);S->dirty=true;companion_draw(english_frame);

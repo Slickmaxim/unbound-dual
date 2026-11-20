@@ -1,6 +1,5 @@
 {
   "PARTY": "EQUIPO",
-  "BAG": "MOCHILA",
   "MAP": "MAPA",
   "CARD": "FICHA",
   "MENU": "MENÚ",
@@ -69,7 +68,7 @@
   "TRAINER CARD": "FICHA DE ENTRENADOR",
   "TAP FOR FRONT": "TOCA PARA EL ANVERSO",
   "TAP FOR BACK": "TOCA PARA EL REVERSO",
-  "NO BAG YET": "MOCHILA NO DISPONIBLE",
+  "CUBE UNAVAILABLE": "CUBO NO DISPONIBLE",
   "Normal": "Normal",
   "NORMAL": "NORMAL",
   "FIRE": "FUEGO",
@@ -249,8 +248,8 @@
   "SEL MOVES": "SEL MOVIM.",
   "SEL LEARN": "SEL APREND.",
   "SEL INFO": "SEL INFO",
-  "The bag is empty.": "La mochila está vacía.",
-  "The bag shows once the game": "La mochila aparece cuando el juego",
+  "The Cube is empty.": "El Cubo está vacío.",
+  "The Cube appears once the game": "El Cubo aparece cuando el juego",
   "has loaded a save.": "carga una partida guardada.",
   "The region map's art wasn't found": "No se encontró el mapa regional",
   "in this ROM.": "en este ROM.",
@@ -459,5 +458,7 @@
   "Item used.": "Objeto usado.",
   "Choose a Pokémon in the game.": "Elige un Pokémon en el juego.",
   "English / Español / Русский. Applies to menus;\nthe game keeps its language.": "English / Español / Русский.\nEl juego conserva su propio idioma.",
-  "Requires a supported Unbound EN/ES/RU ROM": "Requiere una ROM Unbound EN/ES/RU compatible"
+  "Requires a supported Unbound EN/ES/RU ROM": "Requiere una ROM Unbound EN/ES/RU compatible",
+  "Show FPS": "Mostrar FPS",
+  "Show emulation FPS on the top screen.": "Muestra los FPS de emulación\nen la pantalla superior."
 }

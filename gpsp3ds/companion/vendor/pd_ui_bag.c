@@ -202,7 +202,7 @@ static void list_content(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
     ui->barMax = 0;
     ui_add_scroll_hit(ui, ix, iy, iw, ih, HIT_BAG_LIST);
     if (v->count == 0) {
-        pd_text(c, ix + 14, pd_text_y(iy, BAG_ROW), "The bag is empty.", p->text, p->textShadow);
+        pd_text(c, ix + 14, pd_text_y(iy, BAG_ROW), "The Cube is empty.", p->text, p->textShadow);
         return;
     }
     int maxScroll = v->count * BAG_ROW - ih;
@@ -386,7 +386,7 @@ void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
     bag_list.ui = NULL;
     if (ui->itemPicking) { item_picker(ui,c,g,s); return; }
     if (!s->bagOk) {
-        ui_notice(c, "NO BAG YET", "The bag shows once the game", "has loaded a save.");
+        ui_notice(c, "CUBE UNAVAILABLE", "The Cube appears once the game", "has loaded a save.");
         return;
     }
     const struct pd_bag_palette* p = ui->bagPalette ? ui->bagPalette : pd_bag_cur;

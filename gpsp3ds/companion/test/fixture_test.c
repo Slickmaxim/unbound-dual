@@ -93,6 +93,7 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
   companion_close();S=cp_calloc(1,sizeof(*S));assert(S);
   S->game.kind=PD_GAME_FIRERED;S->game.cfg=&PD_CONFIG_UNBOUND;S->game.guide=PD_GUIDE_UNBOUND;S->game.language='E';S->game.shinyBelow=16;S->game.loadId=f+1;
   strcpy(S->game.code,"BPRE");strcpy(S->game.sha1,"b4776b82a4c7915d0fadeaa27e013523f99dfd94");S->game.entry=pd_game_entry_for(S->game.sha1);assert(S->game.entry);overlay(&S->game,S->game.entry->fieldCfg);
+  assert(!strcmp(cp_cube_label(&S->game), "CUBE"));
   pd_settings_defaults(&S->settings);pd_look_apply(&S->game,&S->settings);cp_ui_init(&S->ui,&S->settings);S->read=fixture_read;S->interval=200;
 #ifdef COMPANION_NATIVE
   S->detail=-1;

@@ -231,3 +231,5 @@ Sonic Advance 1 and 2, Ace Combat Advance, Asterix, Downhill Jam, Pokémon Emera
 - Added Русский to Display → Interface language (test 17). The setting persists as `interface_language=ru`. Menus and companion tabs ship with Cyrillic glyphs for every supported ROM language.
 
 - v0.2.1 includes the Test 17 changes. The app reports v0.2.1 and the CIA uses package version 0.1.7, so Test 17 can detect and install the public release. Hardware update installation remains to be tested.
+
+- The inventory tab uses CUBE, CUBO or КУБ according to the ROM. Speed → Show FPS adds an optional top-left emulation FPS overlay, including fast-forward frames, and saves the setting. The FPS counter has CPU and GPU rendering paths. Hardware measurements are pending.

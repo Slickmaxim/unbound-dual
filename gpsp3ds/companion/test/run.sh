@@ -15,5 +15,6 @@ for style in pokedaisy; do
     "$build/companion-filter-test"
     "$build/companion-localization-test"
     "$build/companion-fast-forward-test"
+    "$build/companion-fps-overlay-test"
     "$build/companion-bag-refresh-test"
 done

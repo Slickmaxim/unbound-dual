@@ -43,7 +43,7 @@ A companion for **Pokémon Unbound** in English and supported Spanish and Russia
 | Tab | What you can see |
 | --- | --- |
 | **PARTY** | Your team, levels, HP, status, moves, PP and Pokémon details. |
-| **BAG** | Bag pockets, item quantities, names and descriptions. Use supported items right from the bag. |
+| **CUBE** | Inventory pockets, item quantities, names and descriptions. Use supported items from the Cube. The tab reads CUBO or КУБ for the corresponding ROM language. |
 | **MAP** | The Borrius map, your position and places. |
 | **CARD** | A PokeDaisy trainer card with front/back views. |
 | **MENU** | The original gpSP settings, fast forward and save states. |
@@ -111,6 +111,7 @@ ROMs, Nintendo's BIOS and saves are not included. The open source BIOS replaceme
 
 | Setting | Where to find it |
 | --- | --- |
+| Show emulation FPS | **MENU → Speed → Show FPS** |
 | Interface language | **MENU → Display → Interface language** |
 | Companion theme | **MENU → Display → Companion theme** |
 | Bottom artwork filtering | **MENU → Display → Companion filtering** |

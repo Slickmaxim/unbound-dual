@@ -18,11 +18,12 @@ int main(void) {
     ud_language_set_code("invalid");
     assert(ud_language_get() == UD_ENGLISH);
     ud_language_set_code("es");
-    assert(!strcmp(ud_tr("BAG"), "MOCHILA"));
+    assert(!strcmp(ud_tr("Show FPS"), "Mostrar FPS"));
     ud_language_set_code("ru");
     assert(!strcmp(ud_language_name(), "Русский"));
     assert(!strcmp(ud_tr("Interface language"), "Язык интерфейса"));
-    assert(!strcmp(ud_tr("BAG"), "СУМКА"));
+    assert(!strcmp(ud_tr("Show FPS"), "Показывать FPS"));
+    assert(!strcmp(ud_tr("CUBE"), "CUBE"));
     assert(!strcmp(ud_tr("Gible"), "Gible"));
 
     const ui_font* fonts[] = {&ui_font_small, &ui_font_body, &ui_font_bold, &ui_font_title, &ui_font_big};
@@ -39,7 +40,7 @@ int main(void) {
         assert(ink);
     }
 
-    const char* tabs[] = {"PARTY", "BAG", "MAP", "CARD", "MENU"};
+    const char* tabs[] = {"PARTY", "CUBE", "MAP", "CARD", "MENU"};
     for (size_t i = 0; i < sizeof(tabs) / sizeof(*tabs); ++i)
         assert(pd_text_width(tabs[i]) <= 58);
 

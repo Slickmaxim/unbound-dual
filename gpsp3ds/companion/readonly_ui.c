@@ -1,5 +1,6 @@
 // Read-only host for the three original PokeDaisy tab components.
 #include "vendor/pd_ui_internal.h"
+#include "companion.h"
 #include <string.h>
 const struct pd_game* ui_game;
 bool cp_item_available(int item);
@@ -14,6 +15,13 @@ bool pd_ui_back(struct pd_ui*ui){
     if(ui->summarySlot>=0){ui->summarySlot=-1;return true;}
     if(ui->overlay!=PD_OVERLAY_NONE){ui->overlay=PD_OVERLAY_NONE;return true;}return false;
 }
+/* These labels follow the ROM and are literal in the interface catalogue. */
+const char *cp_cube_label(const struct pd_game *game)
+{
+    if (game->language == 'S') return "CUBO";
+    if (game->language == 'R') return "КУБ";
+    return "CUBE";
+}
 void cp_ui_draw(struct pd_ui *ui,struct pd_canvas*c,const struct pd_game*g,const struct pd_snapshot*s){
     ui_game=g;ui->drawn=s;ui->drawnGame=g;ui->hitCount=0;
     pd_backdrop(c);
@@ -24,7 +32,7 @@ void cp_ui_draw(struct pd_ui *ui,struct pd_canvas*c,const struct pd_game*g,const
     else if(ui->tab==PD_TAB_BAG)ui_bag_tab(ui,&content,g,s,&host);
     else if(ui->tab==PD_TAB_CARD)ui_card_tab(ui,&content,g,s);
     else ui_map_tab(ui,&content,g,s,&host);
-    static const char*names[]={"PARTY","BAG","MAP","CARD","MENU"};
+    const char*names[]={"PARTY",cp_cube_label(g),"MAP","CARD","MENU"};
     for(int i=0;i<5;++i)ui_button(ui,c,2+i*64,212,60,24,names[i],9000+i);
 }
 static void activate(struct pd_ui*ui,int id){
