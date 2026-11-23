@@ -1,5 +1,6 @@
 #include "localization.h"
 #include "companion.h"
+#include "battle_cube.h"
 #include "alloc.h"
 #include "cache.h"
 #include "progress.h"
@@ -42,7 +43,8 @@ static struct state {
     void *ctx;
     uint64_t next;
     unsigned interval;
-    bool dirty, bag_list_only, item_profile, tm_profile;
+    bool dirty, bag_list_only, item_profile, tm_profile, battle_profile;
+    struct battle_cube battle_cube;
     uint32_t target_personality[PD_PARTY_SIZE];
     int target_moves[PD_PARTY_SIZE][PD_NUM_MOVES];
     struct { int item, slot, move, frames; } item_request;
@@ -126,12 +128,19 @@ static int item_kind(int id)
     return 0;
 }
 
-bool cp_item_available(int item){ return item_kind(item)!=0; }
+bool cp_item_available(int item)
+{
+    uint8_t pocket;
+    if (S && S->snap.inBattle)
+        return S->battle_profile && battle_cube_item(&S->game, item, &pocket);
+    return item_kind(item) != 0;
+}
 
 void companion_item_cancel(void)
 {
     if(!S) return;
     S->item_request.frames=0;
+    S->battle_cube.result=CUBE_IDLE;
     S->ui.itemPicking=false;
     S->ui.itemMoveSlot=-1;
     S->item_notice=NULL;
@@ -184,6 +193,20 @@ static void tm_open(int id)
     }
     item_guest->end(opened);
     item_result(message);
+}
+
+enum cube_key companion_battle_cube_tick(bool manual_input)
+{
+    if (!S || S->battle_cube.result != CUBE_RUNNING)
+        return CUBE_NO_KEY;
+    if (manual_input) {
+        S->battle_cube.result = CUBE_IDLE;
+        return CUBE_NO_KEY;
+    }
+    enum cube_key key = battle_cube_tick(&S->battle_cube, &S->game, S->read, S->ctx);
+    if (S->battle_cube.result == CUBE_INTERRUPTED)
+        item_result("Battle item selection stopped.");
+    return key;
 }
 
 bool companion_item_tick(void)
@@ -252,6 +275,14 @@ void companion_item_at_wait(void)
 static void item_touch_action(void)
 {
     struct pd_ui* ui=&S->ui;
+    if (ui->action == PD_ACTION_ITEM_PICK && S->snap.inBattle) {
+        if (S->battle_profile && S->battle_cube.result != CUBE_RUNNING) {
+            const char *reason = battle_cube_start(&S->battle_cube, &S->game, ui->itemId, S->read, S->ctx);
+            if (reason) item_result(reason);
+        }
+        ui->action = PD_ACTION_NONE;
+        return;
+    }
     int kind=ui->action==PD_ACTION_ITEM_PICK ? item_kind(ui->itemId) : 0;
     if(kind==3 && !S->item_request.frames){
         S->item_request.item=ui->itemId;
@@ -307,6 +338,7 @@ bool companion_load(const uint8_t header[192],size_t size,cp_read_fn read,
     }
     S->item_profile=item_profile_matches(&S->game);
     S->tm_profile=S->item_profile && tm_profile_matches(&S->game);
+    S->battle_profile=battle_cube_verified(&S->game);
     S->read=read;S->ctx=ctx;S->interval=200;
 #ifdef COMPANION_NATIVE
     S->detail=-1;

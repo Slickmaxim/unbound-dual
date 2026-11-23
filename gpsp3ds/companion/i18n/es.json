@@ -460,5 +460,8 @@
   "English / Español / Русский. Applies to menus;\nthe game keeps its language.": "English / Español / Русский.\nEl juego conserva su propio idioma.",
   "Requires a supported Unbound EN/ES/RU ROM": "Requiere una ROM Unbound EN/ES/RU compatible",
   "Show FPS": "Mostrar FPS",
-  "Show emulation FPS on the top screen.": "Muestra los FPS de emulación\nen la pantalla superior."
+  "Show emulation FPS on the top screen.": "Muestra los FPS de emulación\nen la pantalla superior.",
+  "Battle item selection stopped.": "Se detuvo la selección del objeto en combate.",
+  "Choose an item when battle commands are open.": "Elige un objeto cuando aparezcan las órdenes de combate.",
+  "Poké Balls can only be used in wild battles.": "Solo puedes usar Poké Balls en combates salvajes."
 }

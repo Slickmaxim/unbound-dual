@@ -1810,6 +1810,9 @@ static void audio_submit(void)
 /* ------------------------------------------------------------------ */
 
 static u32 keys_held;
+#ifdef CP_ENABLED
+static uint16_t cube_input;
+#endif
 
 static void input_poll(void) { /* polled once per frame in the main loop */ }
 
@@ -1838,6 +1841,9 @@ static int16_t input_state(unsigned port, unsigned device, unsigned index, unsig
    if (k & KEY_DOWN)   m |= 1 << RETRO_DEVICE_ID_JOYPAD_DOWN;
    if (k & KEY_LEFT)   m |= 1 << RETRO_DEVICE_ID_JOYPAD_LEFT;
    if (k & KEY_RIGHT)  m |= 1 << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+#ifdef CP_ENABLED
+   m |= cube_input;
+#endif
    if (id == RETRO_DEVICE_ID_JOYPAD_MASK)
       return m;
    return (m >> id) & 1;
@@ -2250,8 +2256,12 @@ static void apt_hook(APT_HookType hook, void *param)
       bottom_asleep = false;   /* starts counting again when the game is back */
    if (hook == APTHOOK_ONRESTORE || hook == APTHOOK_ONWAKEUP)
       bottom_idle_t0 = svcGetSystemTick();
-   if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP || hook == APTHOOK_ONEXIT)
+   if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP || hook == APTHOOK_ONEXIT) {
+#ifdef CP_ENABLED
+      companion_item_cancel();
+#endif
       sram_flush(false);
+   }
    /* Give core 2 back to the system while we're in the background: with
     * 80% reserved for us, the HOME menu (which runs on that core) crawls.
     * Not for sleep: nothing runs then, and this is a call to the system's
@@ -3328,7 +3338,7 @@ static void menu_build(int tab)
          else
             snprintf(about, sizeof(about), FRONTEND_NAME
 #ifdef CP_ENABLED
-                     " v" UPDATE_VERSION " Z-A preview"
+                     " v" UPDATE_VERSION " Battle Cube preview"
 #else
                      " " GPSP3D_VERSION
 #endif
@@ -4076,6 +4086,9 @@ static void run_game(void)
       bool drawn, ff;
       hidScanInput();
       keys_held = hidKeysHeld();
+#ifdef CP_ENABLED
+      cube_input = 0;
+#endif
       gyro_update();
       open_menu = (hidKeysDown() & KEY_TOUCH) != 0;
       if (keys_held & KEY_TOUCH)
@@ -4130,6 +4143,9 @@ static void run_game(void)
       }
       if (open_menu)
       {
+#ifdef CP_ENABLED
+         companion_item_cancel();
+#endif
          __atomic_store_n(&ff_indicator_speed,0,__ATOMIC_RELAXED);
          __atomic_store_n(&fps_indicator, FPS_HIDDEN, __ATOMIC_RELAXED);
          frame_present_deferred();
@@ -4164,6 +4180,15 @@ static void run_game(void)
 
       t0 = svcGetSystemTick();
 #ifdef CP_ENABLED
+      static const uint16_t cube_keys[] = {
+         [CUBE_CONFIRM] = 1 << RETRO_DEVICE_ID_JOYPAD_A,
+         [CUBE_UP] = 1 << RETRO_DEVICE_ID_JOYPAD_UP,
+         [CUBE_DOWN] = 1 << RETRO_DEVICE_ID_JOYPAD_DOWN,
+         [CUBE_LEFT] = 1 << RETRO_DEVICE_ID_JOYPAD_LEFT,
+         [CUBE_RIGHT] = 1 << RETRO_DEVICE_ID_JOYPAD_RIGHT,
+      };
+      bool manual = input_state(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_MASK) != 0;
+      cube_input = cube_keys[companion_battle_cube_tick(manual)];
       if (companion_item_tick())
          gpsp_guest_set_wait_hook(companion_item_at_wait);
 #endif

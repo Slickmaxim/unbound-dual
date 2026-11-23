@@ -87,6 +87,42 @@ static void check_bag_item_touch(void){
  companion_item_bind(NULL);
  puts("Bag: touch, cancel, single queued application and commit passed");
 }
+static bool battle_item_fixture_rom(void *ctx, uint32_t address, void *out, size_t size)
+{
+    (void)ctx;
+    if (size != 40 || address != S->game.cfg->itemDescs->base + 13 * 44)
+        return false;
+    uint8_t potion[40] = {[14] = 13, [26] = 1, [32] = 1, [36] = 0xbd, [37] = 0x1f, [38] = 0x0a, [39] = 0x08};
+    memcpy(out, potion, sizeof(potion));
+    return true;
+}
+static void check_battle_cube_touch(void)
+{
+    struct pd_snapshot saved = S->snap;
+    S->game.romRead = battle_item_fixture_rom;
+    S->battle_profile = true;
+    assert(S->snap.inBattle);
+    S->snap.bag[PD_POCKET_ITEMS].count = 1;
+    S->snap.bag[PD_POCKET_ITEMS].items[0] = (struct pd_item){13, 1};
+    S->ui.bagSelected = 0;
+    companion_draw(output);
+    tap_id(HIT_BAG_USE);
+    assert(S->battle_cube.result == CUBE_RUNNING && !S->ui.itemPicking);
+    assert(!companion_item_tick());  // battle use must take the input path
+    assert(companion_battle_cube_tick(false) == CUBE_RIGHT);
+    assert(companion_battle_cube_tick(true) == CUBE_NO_KEY);
+    assert(companion_battle_cube_tick(false) == CUBE_NO_KEY);
+    tap_id(HIT_BAG_USE);
+    assert(S->battle_cube.result == CUBE_RUNNING);
+    companion_item_cancel();
+    assert(companion_battle_cube_tick(false) == CUBE_NO_KEY);
+    S->battle_profile = false;
+    S->game.romRead = NULL;
+    S->ui.bagSelected = -1;
+    S->snap = saved;
+    puts("Battle Cube: Use queues native input, physical input and menu cancel the request");
+}
+
 int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","unbound_battle"};
  for(int f=0;f<2;++f){
   load_bytes(argv[1],fixtures[f],"ewram",ew,sizeof(ew));load_bytes(argv[1],fixtures[f],"iwram",iw,sizeof(iw));memcpy(saved_ew,ew,sizeof(ew));memcpy(saved_iw,iw,sizeof(iw));
@@ -117,6 +153,7 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
   tap_id(9001);companion_draw(output);if(!f)image(argv[2],"bag");assert(S->ui.tab==PD_TAB_BAG);assert(companion_bag_open());
   check_bag_partial_draw();
   if(!f)check_bag_item_touch();
+  else check_battle_cube_touch();
   companion_draw(output);
 #ifdef COMPANION_NATIVE
   if(S->snap.bag[0].count){tap_id(9200);companion_draw(output);if(!f)image(argv[2],"item");tap_id(9104);companion_draw(output);}

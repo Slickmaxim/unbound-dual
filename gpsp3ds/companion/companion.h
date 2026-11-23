@@ -36,6 +36,8 @@ struct companion_guest {
     bool (*write)(uint32_t, uint32_t, unsigned);
 };
 void companion_item_bind(const struct companion_guest* guest);
+enum cube_key { CUBE_NO_KEY, CUBE_CONFIRM, CUBE_UP, CUBE_DOWN, CUBE_LEFT, CUBE_RIGHT };
+enum cube_key companion_battle_cube_tick(bool manual_input);
 bool companion_item_tick(void);
 void companion_item_at_wait(void);
 void companion_item_cancel(void);

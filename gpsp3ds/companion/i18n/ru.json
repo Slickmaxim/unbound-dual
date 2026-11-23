@@ -478,5 +478,8 @@
   "quit": "выйти",
   "reset": "перезапустить",
   "skipped %.0f/s (%.0f%%)": "пропущено %.0f/с (%.0f%%)",
-  "slot %d": "ячейка %d"
+  "slot %d": "ячейка %d",
+  "Battle item selection stopped.": "Выбор предмета в бою остановлен.",
+  "Choose an item when battle commands are open.": "Выберите предмет, когда появится меню команд боя.",
+  "Poké Balls can only be used in wild battles.": "Покеболы можно использовать только против диких покемонов."
 }

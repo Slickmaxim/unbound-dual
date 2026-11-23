@@ -48,6 +48,8 @@ A companion for **Pokémon Unbound** in English and supported Spanish and Russia
 | **CARD** | A PokeDaisy trainer card with front/back views. |
 | **MENU** | The original gpSP settings, fast forward and save states. |
 
+**Battle items (preview).** While the game's battle commands are on screen, open **Cube** on the touch screen, pick an item and tap **Use**. Unbound opens its own item menu and selects that item. For medicine and supported berries, choose the target in the game when prompted. Poké Balls follow the game's normal battle rules. Press a game button to take over during automatic selection.
+
 Choose a **light or dark companion theme**, set bottom-screen artwork to **Nearest or Smooth**, and adjust gpSP’s display, audio and button settings.
 
 The app uses **one HOME Menu CIA**. Choose your ROM once; later launches open it automatically. Prepared ROM data is cached to speed up subsequent starts.
@@ -84,7 +86,7 @@ To choose a different ROM, open **MENU → System → Unbound ROM**. A missing o
 | Item | Value |
 | --- | --- |
 | Application Title ID | `000400000BAC8200` |
-| Companion CIA version | `0.1.8` (Z-A preview) |
+| Companion CIA version | `0.1.9` (Battle Cube preview) |
 | Base emulator | gpSP 3D v0.1.7 |
 
 | Supported ROM | SHA-1 |

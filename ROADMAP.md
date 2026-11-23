@@ -235,3 +235,9 @@ Sonic Advance 1 and 2, Ace Combat Advance, Asterix, Downhill Jam, Pokémon Emera
 - The inventory tab uses CUBE, CUBO or КУБ according to the ROM. Speed → Show FPS adds an optional top-left emulation FPS overlay, including fast-forward frames, and saves the setting. The FPS counter has CPU and GPU rendering paths. Hardware measurements are pending.
 
 - Added the exact English Unbound Z-A ROM profile with the expanded species, move and item data. The Z-A preview raises the CIA title version to 0.1.8 for in-place installation with the Hoopa icon and retains the existing Title ID.
+
+
+## Battle Cube preview
+
+- **Cube → Use** opens Unbound’s native battle inventory and selects supported items through normal GBA inputs. The game checks whether each item is allowed, prompts for a target and handles item consumption.
+- The shortcut is available from the battle command menu on verified ROM builds. A physical game input, the emulator menu or suspension cancels pending navigation.

@@ -93,7 +93,13 @@ int main(int argc,char**argv){
   uint32_t pixels[64*64];struct pd_canvas icons;pd_canvas_init(&icons,64,64,pixels);
   assert(pd_draw_mon_icon(&icons,&S->game,1306,0,0,false));
   assert(pd_draw_item_icon(&icons,&S->game,729,32,0,false));
-  assert(S->item_profile && S->tm_profile);
+  assert(S->battle_profile);
+ uint8_t battle_pocket;
+ assert(battle_cube_item(&S->game, 4, &battle_pocket) && battle_pocket == 2);
+ assert(battle_cube_item(&S->game, 13, &battle_pocket) && battle_pocket == 0);
+ assert(battle_cube_item(&S->game, 139, &battle_pocket) && battle_pocket == 4);
+ assert(!battle_cube_item(&S->game, 289, &battle_pocket));
+ assert(S->item_profile && S->tm_profile);
  }
  assert(*pd_item_description(&S->game,13));
  assert(*pd_item_description(&S->game,728));
