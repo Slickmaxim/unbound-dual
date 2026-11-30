@@ -2161,7 +2161,7 @@ static void companion_progress(const char*stage,unsigned percent,void*ctx){
    (void)ctx;char text[96];
    if(percent<=100)snprintf(text,sizeof(text),"%s: %u%%",ud_tr(stage),percent);
    else snprintf(text,sizeof(text),"%s...",ud_tr(stage));
-   scr_message("Preparing Unbound data",text,"ROM and cache status are shown below.");ui_present();
+   scr_message("Preparing Unbound data",text,NULL);ui_present();
 }
 static void companion_prepare(void) {
    if (opt_bottom != 3) {
@@ -2208,16 +2208,7 @@ static void hud_show(void)
    if (opt_bottom == 1)
       scr_hud(&hud_last);
    else
-   {
-      /* the simple screen */
-      ui_vgradient(0, 0, UI_W, UI_H, UI_RGB(0x1C, 0x1F, 0x2E), UI_RGB(0x0E, 0x11, 0x17));
-      ui_text_center(&ui_font_small, UI_W / 2, 14, FRONTEND_NAME, UI_RGB(0x4A, 0x52, 0x63));
-      if (ui_text_w(&ui_font_bold, rom_name) <= UI_W - 24)
-         ui_text_center(&ui_font_bold, UI_W / 2, 96, rom_name, UI_RGB(0xE6, 0xE9, 0xF0));
-      else
-         ui_text(&ui_font_bold, 12, 96, rom_name, UI_RGB(0xE6, 0xE9, 0xF0), UI_W - 24);
-      ui_text_center(&ui_font_body, UI_W / 2, 128, "Tap the screen for the menu", UI_RGB(0x8B, 0x94, 0xA7));
-   }
+      scr_simple(rom_name);
    ui_present();
 }
 
@@ -2407,6 +2398,7 @@ static bool browse(void)
    int sel = 0, top = 0;
    bool redraw = true, touch_down = false;
    int touch_y0 = 0, touch_idx = -1, moved = 0, hold_frames = 0;
+   int touch_x=0, touch_y=0;
 
    int upd_seen = update_state();
    scan_dir();
@@ -2454,12 +2446,13 @@ static bool browse(void)
       {
          touchPosition tp;
          hidTouchRead(&tp);
+         touch_x=tp.px; touch_y=tp.py;
          if (!touch_down)
          {
             touch_down = true;
             touch_y0 = tp.py;
             moved = 0;
-            touch_idx = scr_browser_hit(tp.py, top, n_entries);
+            touch_idx = scr_browser_hit(tp.px,tp.py,top,n_entries);
          }
          else if (abs(tp.py - touch_y0) >= LIST_ROW_H)
          {
@@ -2474,7 +2467,7 @@ static bool browse(void)
       else if (touch_down)
       {
          touch_down = false;
-         if (!moved && touch_idx >= 0)
+         if (!moved && touch_idx >= 0 && touch_idx==scr_browser_hit(touch_x,touch_y,top,n_entries))
          {
             if (touch_idx == sel)
             {
@@ -2924,18 +2917,22 @@ static void profile_leave(void)
 
 static void ui_wait_message(const char *title, const char *body)
 {
-   bool was_touch = true;
-   scr_message(title, body, "Press A or tap to continue");
+   bool was_touch=true, action=false;
+   scr_message(title,body,"Press A or tap to continue");
    ui_present();
-   while (aptMainLoop())
-   {
-      u32 held;
+   while (aptMainLoop()) {
       hidScanInput();
-      held = hidKeysHeld();
-      if (hidKeysDown() & KEY_A)
-         break;
-      if (held & KEY_TOUCH) { if (!was_touch) break; was_touch = true; }
-      else was_touch = false;
+      if (hidKeysDown() & KEY_A) break;
+      if (hidKeysHeld() & KEY_TOUCH) {
+         touchPosition touch;
+         hidTouchRead(&touch);
+         bool inside=scr_message_action_hit(touch.px,touch.py);
+         action=inside && (!was_touch || action);
+         was_touch=true;
+      } else {
+         if (was_touch && action) break;
+         was_touch=false;
+      }
       gspWaitForVBlank();
    }
 }
@@ -2966,8 +2963,13 @@ static void startup_update_prompt(void)
       while (aptMainLoop() && update_state() == UPD_CHECKING &&
              svcGetSystemTick() - started < 16ULL * SYSCLOCK_ARM11) {
          hidScanInput();
-         if (hidKeysDown() & (KEY_B | KEY_TOUCH))
-            return;
+         u32 down=hidKeysDown();
+         if (down & KEY_B) return;
+         if (down & KEY_TOUCH) {
+            touchPosition touch;
+            hidTouchRead(&touch);
+            if (scr_message_action_hit(touch.px,touch.py)) return;
+         }
          gspWaitForVBlank();
       }
    }
@@ -2976,30 +2978,28 @@ static void startup_update_prompt(void)
 
    char version[64];
    snprintf(version, sizeof(version), ud_tr("Version %s is available."), update_latest());
-   scr_message(ud_tr("Unbound Dual update"), version, NULL);
-   ui_rrect(24, 163, 128, 38, 8, UI_RGB(38, 48, 66));
-   ui_rrect(168, 163, 128, 38, 8, UI_RGB(35, 88, 164));
-   ui_text_center(&ui_font_body, 88, 174, ud_tr("B  Later"), UI_RGB(236, 239, 244));
-   ui_text_center(&ui_font_body, 232, 174, ud_tr("A  Update"), UI_RGB(236, 239, 244));
+   scr_update_prompt(version);
    ui_present();
 
-   // Require a fresh press so a button held in the ROM picker won't install.
+   // Require a fresh press, and commit a touch only after it is released
+   // over the same action that received the press.
    hidScanInput();
+   enum ui_update_action target=UI_UPDATE_NONE;
    while (aptMainLoop()) {
       hidScanInput();
-      u32 down = hidKeysDown();
-      if (down & KEY_B)
-         return;
-      bool install = (down & KEY_A) != 0;
-      if (down & KEY_TOUCH) {
+      u32 down=hidKeysDown();
+      if (down & KEY_B) return;
+      bool install=(down & KEY_A)!=0;
+      if (hidKeysHeld() & KEY_TOUCH) {
          touchPosition touch;
          hidTouchRead(&touch);
-         if (touch.py >= 163 && touch.py < 201) {
-            if (touch.px >= 24 && touch.px < 152)
-               return;
-            if (touch.px >= 168 && touch.px < 296)
-               install = true;
-         }
+         enum ui_update_action hit=scr_update_hit(touch.px,touch.py);
+         if (down & KEY_TOUCH) target=hit;
+         else if (target!=hit) target=UI_UPDATE_NONE;
+      } else {
+         if (target==UI_UPDATE_LATER) return;
+         install=install || target==UI_UPDATE_INSTALL;
+         target=UI_UPDATE_NONE;
       }
       if (install) {
          if (!install_update_from_ui())
@@ -3340,7 +3340,7 @@ static void menu_build(int tab)
          else
             snprintf(about, sizeof(about), FRONTEND_NAME
 #ifdef CP_ENABLED
-                     " v" UPDATE_VERSION " Settings preview"
+                     " v" UPDATE_VERSION " UI Audit preview"
 #else
                      " " GPSP3D_VERSION
 #endif
@@ -3581,6 +3581,7 @@ static bool game_menu(void)
    int tap_id = 0, tap_dir = 0, tap_row = -1;
    bool tap_activate = false, tap_back = false;
    int touch_x = 0, touch_y = 0;
+   int tap_zone = ZONE_LABEL;
    float last_slider = osGet3DSliderState();
    ui_menu m;
 
@@ -3658,6 +3659,7 @@ static bool game_menu(void)
             drag_row = -1;
             tap_id = 0; tap_dir = 0; tap_row = -1; tap_activate = false;
             tap_back = h.what == HIT_MENU_BACK;
+            tap_zone = h.zone;
             if (h.what == HIT_TAB && h.tab != tab)
             {
                sel_of_tab[tab] = sel;
@@ -3729,9 +3731,11 @@ static bool game_menu(void)
              scr_menu_hit(&m,touch_x,touch_y).what == HIT_MENU_BACK)
             break;
          tap_back = false;
-         if (touch_down && !touch_moved && tap_row >= 0 && tap_row == sel)
+         ui_hit released=scr_menu_hit(&m,touch_x,touch_y);
+         if (touch_down && !touch_moved && tap_row >= 0 && tap_row == sel &&
+             released.what==HIT_ROW && released.row==tap_row && released.zone==tap_zone)
          {
-            /* a tap, not a drag: now do what was tapped */
+            /* Act on a tap released over its original control. */
             if (tap_id)  { act_id = tap_id; act_dir = tap_dir; }
             if (tap_activate) activate = true;
          }
@@ -4060,18 +4064,22 @@ static void run_game(void)
 #endif
 
    {
-      ui_hud h;
-      memset(&h, 0, sizeof(h));
-      h.title = rom_name;
-      h.fps = 60;
-      h.pictures = 60;
       if (guide_shown)
       {
          guide_invalidate();
          guide_draw();
       }
+#ifdef CP_ENABLED
+      else if (opt_bottom == 3)
+      {
+         companion_draw(ui_canvas);
+         cp_redraw = false;
+      }
+#endif
+      else if (opt_bottom == 1)
+         scr_message("Performance", "Measuring performance…", "Tap the screen for the menu");
       else
-         scr_hud(&h);
+         scr_simple(rom_name);
       ui_present();
    }
    hud_have = false;

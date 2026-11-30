@@ -232,7 +232,9 @@ void cp_dex_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
     panel(c,5,4,310,27,0x1b2740);
     pd_text(c,13,10,"POKéDEX",INK,PD_NO_SHADOW);
     if (!s->dexOk || !pd_dex_available(g)) {
-        pd_text(c,13,45,"Pokédex unavailable",MUTED,PD_NO_SHADOW);
+        const char *message="Pokédex unavailable";
+        panel(c,18,62,284,62,PANEL);
+        pd_text_fit_center(c,27,pd_text_ink_y(62,62,message),266,message,MUTED,PD_NO_SHADOW);
         return;
     }
     struct pd_dex_entry entry;

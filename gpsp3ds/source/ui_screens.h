@@ -4,6 +4,7 @@
 #define UI_SCREENS_H
 
 #include "ui.h"
+#include "ui_dialog.h"
 
 #define GPSP3D_VERSION "0.1.7"
 
@@ -48,7 +49,7 @@ ui_hit scr_menu_hit(const ui_menu *m, int x, int y);
 #define LIST_ROWS   7
 void scr_browser(const char *path, const char *const *names, const unsigned char *isdir,
                  int n, int sel, int top);
-int  scr_browser_hit(int y, int top, int n);    /* index or -1 */
+int  scr_browser_hit(int x, int y, int top, int n);    /* index or -1 */
 extern const char *scr_browser_notice;          /* shown in the footer instead of the keys, or NULL */
 
 /* ---- in-game panel ---- */
@@ -67,6 +68,9 @@ typedef struct {
 void scr_hud(const ui_hud *h);
 
 /* ---- simple message card ---- */
-void scr_message(const char *title, const char *body, const char *hint);
+enum ui_update_action { UI_UPDATE_NONE, UI_UPDATE_LATER, UI_UPDATE_INSTALL };
+void scr_update_prompt(const char *version);
+enum ui_update_action scr_update_hit(int x, int y);
+void scr_simple(const char *title);
 
 #endif

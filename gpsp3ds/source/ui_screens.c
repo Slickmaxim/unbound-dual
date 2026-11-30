@@ -85,33 +85,67 @@ static void menu_text(const ui_font *font, int x, int y, int h, const char *labe
 
 static const ui_font *fit_font(const ui_font *preferred, const char *value, int width)
 {
-   return ui_text_w(preferred,value)>width ? &ui_font_small : preferred;
+   if (ui_text_w(preferred,value)<=width) return preferred;
+   if (preferred==&ui_font_title && ui_text_w(&ui_font_bold,value)<=width)
+      return &ui_font_bold;
+   return ui_text_w(&ui_font_body,value)<=width ? &ui_font_body : &ui_font_small;
+}
+
+#define UI_LINE_BYTES 128
+
+// Wrap a translated string on words and UTF-8 boundaries. Paths and other
+// unbroken tokens can continue on the next line.
+static int wrap_lines(const ui_font *font, const char *text, int width,
+                      int limit, char lines[][UI_LINE_BYTES])
+{
+   const char *s=ud_tr(text ? text : "");
+   int count=0;
+   for (; *s && count<limit; ++count) {
+      while (*s==' ' || *s=='\r') ++s;
+      if (!*s) break;
+      const char *p=s, *word_end=NULL;
+      int used=0;
+      while (*p && *p!='\n') {
+         const char *next=p;
+         int advance=ui_glyph_of(font,ui_utf8_next(&next))->adv;
+         if ((next-s)>=UI_LINE_BYTES || (used+advance>width && p>s)) break;
+         if (*p==' ') word_end=p;
+         used+=advance;
+         p=next;
+      }
+      const char *end=(*p && *p!='\n' && word_end && word_end>s) ? word_end : p;
+      size_t len=(size_t)(end-s);
+      memcpy(lines[count],s,len);
+      lines[count][len]=0;
+      s=end;
+      while (*s==' ' || *s=='\r') ++s;
+      if (*s=='\n') ++s;
+   }
+   if (*s && count) {
+      char *last=lines[count-1];
+      size_t len=strlen(last);
+      int ellipsis=ui_text_w(font,"...");
+      while (len && (len+4>UI_LINE_BYTES || ui_text_w(font,last)+ellipsis>width)) {
+         do --len; while (len && ((unsigned char)last[len]&0xc0)==0x80);
+         last[len]=0;
+      }
+      memcpy(last+len,"...",4);
+   }
+   return count;
 }
 
 static void draw_help(const char *help, const char *note, int note_ok)
 {
    const int top=MENU_FOOT_Y, height=UI_H-top-3;
+   bool status=note && *note;
+   uint16_t color=status ? (note_ok ? C_GOOD : C_BAD) : C_NOTE;
+   int x=status ? 22 : 11;
+   char lines[2][UI_LINE_BYTES];
+   int count=wrap_lines(&ui_font_small,status ? note : help,309-x,2,lines);
    menu_frame(4,top,312,height,5,C_RIM,C_BG2);
-   if (note && *note) {
-      ui_circle(13,top+height/2,3,note_ok ? C_GOOD : C_BAD);
-      menu_text(&ui_font_small,22,top,height,note,note_ok ? C_GOOD : C_BAD,286,false);
-      return;
-   }
-   if (!help || !*help) return;
-   const char *nl=strchr(help,'\n');
-   if (nl) {
-      char line[224];
-      size_t n=(size_t)(nl-help);
-      if (n>=sizeof(line)) n=sizeof(line)-1;
-      // The cut must end between characters for localized help.
-      while (n && ((unsigned char)help[n]&0xc0)==0x80) --n;
-      memcpy(line,help,n);
-      line[n]=0;
-      menu_text(&ui_font_small,11,top+1,12,line,C_NOTE,298,false);
-      menu_text(&ui_font_small,11,top+14,12,nl+1,C_NOTE,298,false);
-   } else {
-      menu_text(&ui_font_small,11,top,height,help,C_NOTE,298,false);
-   }
+   if (status) ui_circle(13,top+height/2,3,color);
+   for (int i=0;i<count;++i)
+      menu_text(&ui_font_small,x,top+(height-count*13)/2+i*13,13,lines[i],color,309-x,false);
 }
 
 static void draw_toggle(int rx, int cy, int on, int disabled)
@@ -161,20 +195,32 @@ static void draw_slider(int y, int h, const ui_row *r, int sel)
 // tile whenever space permits.
 static void tab_layout(const ui_menu *m, int *xs, int *ws)
 {
-   int n=m->ntabs<MAX_TABS ? m->ntabs : MAX_TABS, total=0, x=TAB_X;
+   int n=m->ntabs<MAX_TABS ? m->ntabs : MAX_TABS, x=TAB_X;
+   int available=UI_W-4-TAB_X-(n-1)*TAB_GAP, minimum=0, total_extra=0;
+   int extra[MAX_TABS];
    for (int i=0;i<n;++i) {
-      ws[i]=ui_text_w(&ui_font_bold,m->tabs[i])+10;
-      total+=ws[i];
+      ws[i]=ui_text_w(&ui_font_small,m->tabs[i])+6;
+      extra[i]=ui_text_w(&ui_font_bold,m->tabs[i])+10-ws[i];
+      minimum+=ws[i];
+      total_extra+=extra[i];
    }
-   int available=UI_W-4-TAB_X-(n-1)*TAB_GAP;
+   int remaining=available-minimum;
    for (int i=0;i<n;++i) {
-      int wanted=ws[i];
-      int width=total>available ? wanted*available/total : wanted+(available-total)/(n-i);
+      int width;
+      if (remaining<0)
+         width=ws[i]*available/minimum;
+      else if (total_extra>remaining)
+         width=ws[i]+extra[i]*remaining/total_extra;
+      else
+         width=ws[i]+extra[i]+(remaining-total_extra)/(n-i);
+      if (i==n-1) width=available;
+      minimum-=ws[i];
+      total_extra-=extra[i];
       xs[i]=x;
       ws[i]=width;
       x+=width+TAB_GAP;
       available-=width;
-      total-=wanted;
+      remaining=available-minimum;
    }
 }
 
@@ -302,65 +348,67 @@ static void icon_cart(int x, int y, uint16_t c)
 
 const char *scr_browser_notice;
 
+// Keep the current folder visible, even for a deep SD card path.
+static void browser_path(const char *path)
+{
+   const ui_font *font=&ui_font_small;
+   if (ui_text_w(font,path)<=296) {
+      menu_text(font,12,19,14,path,C_NOTE,296,false);
+      return;
+   }
+   int width=ui_text_w(font,path);
+   int prefix=ui_text_w(font,"...");
+   while (*path && width+prefix>296)
+      width-=ui_glyph_of(font,ui_utf8_next(&path))->adv;
+   menu_text(font,12,19,14,"...",C_NOTE,prefix,false);
+   menu_text(font,12+prefix,19,14,path,C_NOTE,296-prefix,false);
+}
+
 void scr_browser(const char *path, const char *const *names, const unsigned char *isdir,
                  int n, int sel, int top)
 {
-   int i;
    ui_clear(C_BG);
-   ui_vgradient(0, 0, UI_W, 36, C_BG2, C_BG);
+   menu_frame(4,3,312,33,5,C_RIM,C_ROW);
 #ifdef CP_ENABLED
-   ui_rrect(5,3,310,32,5,C_ROW);
-   ui_text(&ui_font_title, 11, 3, ud_tr("Select ROM"), C_TEXT, UI_W - 22);
-   ui_text(&ui_font_small, 11, 23, path, C_TEXT, UI_W - 22);
+   menu_text(&ui_font_bold,12,4,17,"Select ROM",C_INK,296,false);
 #else
-   ui_text(&ui_font_title, 10, 3, "gpSP 3D", C_TEXT, 0);
-   ui_rrect(92, 8, 30, 15, 7, C_ACCENT2);
-   ui_text_center(&ui_font_small, 107, 9, "3D", C_TEXT);
-   ui_text_right(&ui_font_small, UI_W - 10, 10, "v" GPSP3D_VERSION "  by bheppe", C_DIM);
-   ui_text(&ui_font_small, 10, 24, path, C_FAINT, UI_W - 20);
+   menu_text(&ui_font_bold,12,4,17,"gpSP 3D",C_INK,296,false);
 #endif
-
-   if (!n)
-      ui_text_center(&ui_font_body, UI_W / 2, 110, "No GBA games in this folder", C_DIM);
-   for (i = 0; i < LIST_ROWS && top + i < n; i++)
-   {
-      int y = LIST_Y + i * LIST_ROW_H, idx = top + i, h = LIST_ROW_H - 2;
-      int s = idx == sel;
-      if (s)
-      {
-         ui_rrect(ROW_X, y, ROW_W, h, 7, C_ROW_SEL);
-         ui_fill(ROW_X, y + 5, 3, h - 10, C_ACCENT);
-      }
+   browser_path(path);
+   if (!n) {
+      menu_frame(22,91,276,46,6,C_RIM,C_PANEL);
+      menu_text(&ui_font_body,30,91,46,"No GBA games in this folder",C_NOTE,260,true);
+   }
+   for (int i=0;i<LIST_ROWS && top+i<n;++i) {
+      int y=LIST_Y+i*LIST_ROW_H, idx=top+i, h=LIST_ROW_H-2;
+      bool selected=idx==sel;
+      menu_frame(ROW_X,y,ROW_W,h,5,selected ? C_EDGE : C_RIM,selected ? C_ROW_SEL : C_PANEL);
+      if (selected) ui_rrect(ROW_X+3,y+4,2,h-8,1,C_ACCENT);
       if (isdir[idx])
-         icon_folder(ROW_X + 10, y + 3, s ? C_WARN : UI_RGB(0xB0, 0x8A, 0x45));
+         icon_folder(ROW_X+10,y+3,selected ? C_WARN : UI_RGB(0xB0,0x8A,0x45));
       else
-         icon_cart(ROW_X + 10, y + 3, s ? C_ACCENT : C_FAINT);
-      ui_text_vc(&ui_font_body, ROW_X + 34, y, h, names[idx], s ? C_TEXT : UI_RGB(0xC5, 0xCB, 0xD6), ROW_W - 50);
+         icon_cart(ROW_X+10,y+3,selected ? C_ACCENT : C_FAINT);
+      int max=ROW_W-42;
+      menu_text(fit_font(&ui_font_body,names[idx],max),ROW_X+34,y,h,names[idx],
+                selected ? C_INK : C_NOTE,max,false);
    }
-   if (n > LIST_ROWS)
-   {
-      int track = LIST_ROWS * LIST_ROW_H - 4;
-      int bar = track * LIST_ROWS / n;
-      if (bar < 12) bar = 12;
-      ui_rrect(UI_W - 4, LIST_Y + (track - bar) * top / (n - LIST_ROWS), 3, bar, 1, C_FAINT);
+   if (n>LIST_ROWS) {
+      int track=LIST_ROWS*LIST_ROW_H-4, bar=track*LIST_ROWS/n;
+      if (bar<12) bar=12;
+      ui_rrect(UI_W-4,LIST_Y+(track-bar)*top/(n-LIST_ROWS),2,bar,1,C_RIM);
    }
-   ui_fill(0, 214, UI_W, 26, C_BG2);
-   if (scr_browser_notice)
-   {
-      ui_circle(16, 227, 4, C_ACCENT);
-      ui_text_vc(&ui_font_small, 26, 214, 26, scr_browser_notice, C_TEXT, UI_W - 36);
-   }
-   else
-      ui_text_vc(&ui_font_small, 10, 214, 26, "A or tap: open     B: back     START: quit", C_DIM, 0);
+   menu_frame(4,213,312,23,5,C_RIM,C_BG2);
+   const char *hint=scr_browser_notice ? scr_browser_notice : "A or tap: open     B: back     START: quit";
+   menu_text(&ui_font_small,10,213,23,hint,scr_browser_notice ? C_INK : C_NOTE,300,true);
 }
 
-int scr_browser_hit(int y, int top, int n)
+int scr_browser_hit(int x, int y, int top, int n)
 {
-   int idx;
-   if (y < LIST_Y || y >= LIST_Y + LIST_ROWS * LIST_ROW_H)
+   if (x<ROW_X || x>=ROW_X+ROW_W || y<LIST_Y || y>=LIST_Y+LIST_ROWS*LIST_ROW_H)
       return -1;
-   idx = top + (y - LIST_Y) / LIST_ROW_H;
-   return idx < n ? idx : -1;
+   int offset=y-LIST_Y;
+   int idx=top+offset/LIST_ROW_H;
+   return idx<n && offset%LIST_ROW_H<LIST_ROW_H-2 ? idx : -1;
 }
 
 /* ---- in-game panel ---- */
@@ -370,12 +418,12 @@ void scr_hud(const ui_hud *h)
    char buf[48];
    int i;
    ui_clear(C_BG);
-   ui_vgradient(0, 0, UI_W, 34, C_BG2, C_BG);
-   ui_text(&ui_font_bold, 10, 8, h->title, C_TEXT, UI_W - 110);
-   ui_text_right(&ui_font_small, UI_W - 10, 11, "gpSP 3D v" GPSP3D_VERSION, C_FAINT);
+   menu_frame(4,3,312,30,5,C_RIM,C_BG2);
+   menu_text(fit_font(&ui_font_bold,h->title,199),12,3,30,h->title,C_INK,199,false);
+   menu_text(&ui_font_small,216,3,30,"gpSP 3D v" GPSP3D_VERSION,C_NOTE,92,true);
 
    /* speed card */
-   ui_rrect(8, 40, 148, 70, 12, C_PANEL);
+   menu_frame(8,40,148,70,6,C_RIM,C_PANEL);
    snprintf(buf, sizeof(buf), "%.0f", h->fps);
    {
       int x = ui_text(&ui_font_big, 20, 48, buf, h->fps >= 58.5f ? C_GOOD : (h->fps >= 50 ? C_WARN : C_BAD), 0);
@@ -391,7 +439,7 @@ void scr_hud(const ui_hud *h)
       ui_text(&ui_font_small, 20, 88, "no frames skipped", C_DIM, 130);
 
    /* 3D card */
-   ui_rrect(164, 40, 148, 70, 12, C_PANEL);
+   menu_frame(164,40,148,70,6,C_RIM,C_PANEL);
    if (h->stereo)
    {
       ui_rrect(176, 52, 34, 18, 9, C_ACCENT2);
@@ -407,59 +455,90 @@ void scr_hud(const ui_hud *h)
       ui_text(&ui_font_small, 176, 84, "Raise the 3D slider", C_DIM, 130);
    }
 
-   if (h->show_stats)
-   {
-      ui_rrect(8, 118, UI_W - 16, 18 + h->nstats * 15, 10, C_PANEL);
-      for (i = 0; i < h->nstats; i++)
-      {
-         int y = 126 + i * 15;
-         ui_text(&ui_font_small, 20, y, h->stat_label[i], C_DIM, 0);
-         ui_text(&ui_font_small, 96, y, h->stat_value[i], C_TEXT, UI_W - 112);
+   if (h->show_stats) {
+      int nstats=h->nstats>6 ? 6 : h->nstats;
+      int row_h=h->warning ? 12 : 15;
+      int label_w=0;
+      for (i=0;i<nstats;++i) {
+         int width=ui_text_w(&ui_font_small,h->stat_label[i]);
+         if (width>label_w) label_w=width;
+      }
+      if (label_w>124) label_w=124;
+      menu_frame(8,115,304,10+nstats*row_h,6,C_RIM,C_PANEL);
+      for (i=0;i<nstats;++i) {
+         int y=120+i*row_h, value_x=26+label_w;
+         menu_text(&ui_font_small,17,y,row_h,h->stat_label[i],C_NOTE,label_w,false);
+         menu_text(&ui_font_small,value_x,y,row_h,h->stat_value[i],C_INK,303-value_x,false);
       }
    }
-   if (h->warning)
-      ui_text_center(&ui_font_small, UI_W / 2, 200, h->warning, C_WARN);
-
-   ui_fill(0, 216, UI_W, 24, C_BG2);
-   {
-      const char *t = "Tap the screen for the menu";
-      int w = ui_text_w(&ui_font_body, t), x = (UI_W - w) / 2 + 7;
-      ui_circle(x - 12, 228, 4, C_ACCENT);
-      ui_text(&ui_font_body, x, 219, t, C_DIM, 0);
+   if (h->warning) {
+      menu_frame(8,198,304,15,4,C_RIM,C_BG2);
+      menu_text(&ui_font_small,14,198,15,h->warning,C_WARN,292,true);
    }
+   menu_tile(8,218,304,18,0);
+   menu_text(&ui_font_small,14,218,18,"Tap the screen for the menu",C_INK,292,true);
+}
+
+enum { DIALOG_ACTION_Y=198, DIALOG_ACTION_H=34, DIALOG_ACTION_X=16, DIALOG_ACTION_W=288,
+       UPDATE_LATER_X=16, UPDATE_INSTALL_X=164, UPDATE_ACTION_W=140 };
+
+static void message_card(const char *title, const char *body, bool actions)
+{
+   char lines[8][UI_LINE_BYTES];
+   int count=wrap_lines(&ui_font_body,body,256,8,lines);
+   int height=49+count*17;
+   int top=((actions ? DIALOG_ACTION_Y-6 : UI_H)-height)/2;
+   // An eight-line card fits below the top margin and above the action tiles.
+   if (top<4) top=4;
+   ui_clear(C_BG);
+   menu_frame(16,top,288,height,7,C_RIM,C_PANEL);
+   menu_tile(20,top+4,280,29,1);
+   const ui_font *font=fit_font(&ui_font_title,title,266);
+   menu_text(font,27,top+4,29,title,C_INK,266,true);
+   for (int i=0;i<count;++i)
+      menu_text(&ui_font_body,32,top+43+i*17,17,lines[i],C_NOTE,256,false);
+}
+
+static void dialog_action(int x, int w, const char *label, bool selected)
+{
+   menu_tile(x,DIALOG_ACTION_Y,w,DIALOG_ACTION_H,selected);
+   const ui_font *font=fit_font(&ui_font_bold,label,w-12);
+   menu_text(font,x+6,DIALOG_ACTION_Y,DIALOG_ACTION_H,label,C_INK,w-12,true);
 }
 
 void scr_message(const char *title, const char *body, const char *hint)
 {
-   int y = 60, lines = 0;
-   body = ud_tr(body);
-   const char *p;
-   ui_clear(C_BG);
-   for (p = body; p && *p; p++)
-      if (*p == '\n') lines++;
-   ui_rrect(16, 40, UI_W - 32, 110 + lines * 16, 14, C_PANEL);
-   ui_text(&ui_font_title, 32, 52, title, C_TEXT, UI_W - 64);
-   y = 84;
-   if (body)
-   {
-      char line[224];
-      const char *s = body;
-      while (*s)
-      {
-         const char *nl = strchr(s, '\n');
-         int n = nl ? (int)(nl - s) : (int)strlen(s);
-         if (n >= (int)sizeof(line)) n = sizeof(line) - 1;
-         memcpy(line, s, n);
-         line[n] = 0;
-         ui_text(&ui_font_body, 32, y, line, C_DIM, UI_W - 64);
-         y += 17;
-         if (!nl) break;
-         s = nl + 1;
-      }
-   }
-   if (hint)
-   {
-      ui_fill(0, 216, UI_W, 24, C_BG2);
-      ui_text_center(&ui_font_body, UI_W / 2, 219, hint, C_ACCENT);
-   }
+   message_card(title,body,hint && *hint);
+   if (hint && *hint) dialog_action(DIALOG_ACTION_X,DIALOG_ACTION_W,hint,true);
+}
+
+bool scr_message_action_hit(int x, int y)
+{
+   return x>=DIALOG_ACTION_X && x<DIALOG_ACTION_X+DIALOG_ACTION_W &&
+          y>=DIALOG_ACTION_Y && y<DIALOG_ACTION_Y+DIALOG_ACTION_H;
+}
+
+void scr_update_prompt(const char *version)
+{
+   message_card("Unbound Dual update",version,true);
+   dialog_action(UPDATE_LATER_X,UPDATE_ACTION_W,"B  Later",false);
+   dialog_action(UPDATE_INSTALL_X,UPDATE_ACTION_W,"A  Update",true);
+}
+
+enum ui_update_action scr_update_hit(int x, int y)
+{
+   if (y<DIALOG_ACTION_Y || y>=DIALOG_ACTION_Y+DIALOG_ACTION_H) return UI_UPDATE_NONE;
+   if (x>=UPDATE_LATER_X && x<UPDATE_LATER_X+UPDATE_ACTION_W) return UI_UPDATE_LATER;
+   if (x>=UPDATE_INSTALL_X && x<UPDATE_INSTALL_X+UPDATE_ACTION_W) return UI_UPDATE_INSTALL;
+   return UI_UPDATE_NONE;
+}
+
+void scr_simple(const char *title)
+{
+#ifdef CP_ENABLED
+   const char *app = "Unbound Dual";
+#else
+   const char *app = "gpSP 3D";
+#endif
+   scr_message(app,title,"Tap the screen for the menu");
 }

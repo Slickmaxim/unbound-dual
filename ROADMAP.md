@@ -13,6 +13,8 @@ What's been reported, what's done, and what's next. Reports come from
 
 | slickmaxim | v2: ignore hidden snapshot counters for dirty redraw; Display Scaling: Nearest without the linear upscale pass | 🧪 host regression; console retest pending (v1 works, minor periodic stutter reported) |
 
+| slickmaxim | UI audit preview: consistent message and update dialogs, wrapped localized text, ROM and settings touch bounds, first-frame bottom screen, Places list and Trainer Card navigation | 🧪 Host fixtures and package verification; console retest pending |
+
 ## Released
 
 | Version | Change | Status |

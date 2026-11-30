@@ -66,7 +66,7 @@ int main(void) {
         {.kind=ROW_SLIDER,.label="Brightness",.value="60%",.vmin=-10,.vmax=10,.v=2},
         {.kind=ROW_ACTION,.label="Save state"},
         {.kind=ROW_HEADER,.label="Settings"},
-        {.kind=ROW_INFO,.label="Version",.value="Unbound Dual v0.2.1 Settings preview"},
+        {.kind=ROW_INFO,.label="Version",.value="Unbound Dual v0.2.1 UI Audit preview"},
     };
     const ui_menu styled={.tabs=menu_tabs,.ntabs=6,.tab=1,.rows=settings,.nrows=6,.sel=1,
         .help="Settings for this ROM.\nChanges are saved on exit."};
@@ -75,12 +75,18 @@ int main(void) {
         scr_menu(&styled);
         assert(scr_menu_hit(&styled,15,15).what==HIT_MENU_BACK);
         unsigned tabs_hit=0;
+        int tab_widths[6]={0};
         for (int x=29;x<UI_W-4;++x) {
             ui_hit hit=scr_menu_hit(&styled,x,15);
-            if (hit.what==HIT_TAB) tabs_hit|=1u<<hit.tab;
+            if (hit.what==HIT_TAB) {
+                tabs_hit|=1u<<hit.tab;
+                ++tab_widths[hit.tab];
+            }
             else assert(hit.what==HIT_NONE);
         }
         assert(tabs_hit==0x3f);
+        for (int i=0;i<6;++i)
+            assert(tab_widths[i]>=ui_text_w(&ui_font_small,menu_tabs[i])+6);
         assert(scr_menu_hit(&styled,3,15).what==HIT_NONE);
         assert(scr_menu_hit(&styled,100,MENU_LIST_Y+MENU_ROW_H-1).what==HIT_NONE);
         assert(scr_menu_hit(&styled,193,MENU_LIST_Y+12).zone==ZONE_DEC);
@@ -93,6 +99,37 @@ int main(void) {
         assert(scr_menu_slider_value(&settings[2],320)==10);
         assert(scr_menu_hit(&styled,100,MENU_LIST_Y+4*MENU_ROW_H+12).what==HIT_NONE);
     }
+    const char *errors[] = {
+        "Could not open this long game path. Make sure the ROM is still on the SD card. Try selecting it again.",
+        "No se pudo abrir este archivo. Comprueba que la tarjeta SD esté insertada y vuelve a seleccionar el juego.",
+        "Не удалось открыть файл игры. Убедитесь, что карта памяти вставлена, и попробуйте выбрать игру снова.",
+    };
+    for (int language=0; language<UD_LANGUAGE_COUNT; ++language) {
+        ud_language_set(language);
+        scr_message("Unavailable",errors[language],"Press A or tap to continue");
+        int text_bands=0;
+        bool in_band=false;
+        for (int y=65; y<192; ++y) {
+            bool ink=false;
+            for (int x=32; x<288; ++x)
+                if (ui_canvas[y*UI_W+x]==UI_RGB(0xb0,0xbd,0xd5)) ink=true;
+            if (ink && !in_band) ++text_bands;
+            in_band=ink;
+        }
+        assert(text_bands>=2);
+    }
+    assert(scr_message_action_hit(16,198));
+    assert(!scr_message_action_hit(16,197));
+    assert(!scr_message_action_hit(304,215));
+    assert(scr_update_hit(155,215)==UI_UPDATE_LATER);
+    assert(scr_update_hit(156,215)==UI_UPDATE_NONE);
+    assert(scr_update_hit(164,215)==UI_UPDATE_INSTALL);
+    assert(scr_update_hit(164,232)==UI_UPDATE_NONE);
+    assert(scr_browser_hit(8,LIST_Y+10,2,5)==2);
+    assert(scr_browser_hit(0,LIST_Y+10,2,5)==-1);
+    assert(scr_browser_hit(8,LIST_Y+LIST_ROW_H-1,2,5)==-1);
+    assert(scr_browser_hit(8,LIST_Y+3*LIST_ROW_H+10,2,5)==-1);
+    puts("Screens: localized error wrapping and browser, dialog and update hit areas PASS");
     puts("Settings: all localized tabs, Back, row gaps, switches and slider endpoints PASS");
     puts("Localization: English/Spanish/Russian config keys, Cyrillic glyphs and menu rendering PASS");
 }

@@ -45,7 +45,7 @@ void cp_ui_draw(struct pd_ui *ui,struct pd_canvas*c,const struct pd_game*g,const
     pd_backdrop(c);
     struct pd_canvas content=*c;content.h=208;content.cy1=208;
     struct pd_host_info host={.itemCanUse=cp_item_available};
-    if(ui->overlay==PD_OVERLAY_PLACES)ui_places_overlay(ui,c,g);
+    if(ui->overlay==PD_OVERLAY_PLACES)ui_places_overlay(ui,&content,g);
     else if(ui->tab==PD_TAB_PARTY)ui_party_tab(ui,&content,g,s,&host);
     else if(ui->tab==PD_TAB_CARD)ui_card_tab(ui,&content,g,s);
     else if(ui->tab==PD_TAB_DEX)cp_dex_draw(ui,&content,g,s);
@@ -106,7 +106,8 @@ bool cp_ui_touch(struct pd_ui*ui,int phase,int x,int y){
             if(scroll_target&&span>0)*scroll_target=ui_clamp_scroll((y-ui->barY-ui->barThumb/2)*ui->barMax/span,ui->barMax,0);
             ui->touchLastY=y;ui->dragging=true;return false;}
         if(ui->touchScroll&&(y-ui->touchY0>5||ui->touchY0-y>5))ui->dragging=true;
-        if(ui->dragging&&scroll_target){*scroll_target-=y-ui->touchLastY;if(ui->tab==PD_TAB_BAG)*scroll_target=ui_clamp_scroll(*scroll_target,ui->barMax,0);else if(*scroll_target<0)*scroll_target=0;}
+        if(ui->dragging&&scroll_target)
+            *scroll_target=ui_clamp_scroll(*scroll_target-y+ui->touchLastY,ui->barMax,0);
         if(id!=ui->pressedId)ui->pressedId=-1;
         ui->touchLastY=y;
     }return false;

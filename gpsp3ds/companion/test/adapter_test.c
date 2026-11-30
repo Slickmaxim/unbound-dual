@@ -81,6 +81,10 @@ int main(int argc,char**argv){assert(argc==2);
  puts("Cache: synthetic map/grid round trip, identity, checksum, version, truncation, write failure PASS");
  // Unsupported ROMs are refused by the production hash path without RAM writes.
  assert(!cp_adapter_open(argv[1]));assert(!companion_supported());assert(companion_memory()==0);
- companion_draw(ui_canvas);companion_touch(0,278,225);assert(companion_touch(2,278,225));cp_adapter_close();
+ companion_draw(ui_canvas);
+ assert(!companion_touch(2,160,215));
+ assert(!companion_touch(0,160,215));assert(!companion_touch(1,160,190));assert(!companion_touch(2,160,215));
+ assert(!companion_touch(0,160,215));assert(companion_touch(2,160,215));
+ cp_adapter_close();
  free(rom);free(a);free(b);puts("Adapter: segmented ROM, bounds, synthetic map, cleanup, unsupported ROM PASS");
 }

@@ -19,6 +19,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "../source/ui.h"
+#include "../source/ui_dialog.h"
 void cp_ui_init(struct pd_ui*,struct pd_settings*);
 void cp_ui_draw(struct pd_ui*,struct pd_canvas*,const struct pd_game*,const struct pd_snapshot*,const char*);
 bool cp_ui_touch(struct pd_ui*,int,int,int);
@@ -55,7 +56,7 @@ static struct state {
 #endif
 } *S;
 static const char *error="Companion is not loaded";
-static bool supported;
+static bool supported, unavailable_menu_pressed;
 static const char*cache_status="not loaded";
 const char*companion_cache_status(void){return cache_status;}
 static bool item_crc(const struct pd_game* g, uint32_t address, uint32_t crc)
@@ -311,6 +312,7 @@ static void item_touch_action(void)
 
 void companion_close(void){
     supported=false;
+    unavailable_menu_pressed=false;
     pd_font_set(NULL, 0);
     cp_card_reset();cp_map_reset();cp_party_art_reset();cp_art_reset();cp_party_reset();cp_free_all();S=NULL;
     error="Companion is not loaded";
@@ -510,11 +512,7 @@ static void native_draw(void){
 #endif
 void companion_draw(uint16_t*out){
     if(!supported){
-        ui_clear(UI_RGB(18,25,37));
-        ui_text_center(&ui_font_bold,160,40,"Companion",UI_RGB(230,235,245));
-        ui_text(&ui_font_small,10,80,error?error:"Unavailable",UI_RGB(200,210,225),300);
-        ui_rrect(240,212,75,24,5,UI_RGB(36,49,69));
-        ui_text_center(&ui_font_small,278,218,"MENU",UI_RGB(230,235,245));
+        scr_message("Companion",error?error:"Unavailable","MENU");
         if(out!=ui_canvas)memcpy(out,ui_canvas,sizeof(ui_canvas));
         return;
     }
@@ -548,7 +546,17 @@ bool companion_draw_bag_scroll(uint16_t* out,int rect[4]){
 #endif
 }
 bool companion_touch(int phase,int x,int y){
-    if(!supported)return phase==2&&y>=212&&x>=240;
+    if(!supported){
+        bool inside=scr_message_action_hit(x,y);
+        if(phase==0) unavailable_menu_pressed=inside;
+        if(phase==1 && !inside) unavailable_menu_pressed=false;
+        if(phase==2){
+            bool activate=unavailable_menu_pressed && inside;
+            unavailable_menu_pressed=false;
+            return activate;
+        }
+        return false;
+    }
 #ifdef COMPANION_NATIVE
     if(phase==2&&S->ui.touching&&!S->ui.dragging){
         int id=S->ui.pressedId;

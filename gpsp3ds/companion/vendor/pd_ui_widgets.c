@@ -88,7 +88,7 @@ void ui_button(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int w, int h
     // OptionButton: the title window's frame round a two-tone face.
     pd_layered_two_tone(c, x, y, w, h, 3, pd_cur->title, pd_cur->titleCount, pressed ? PD_LIST_FILL : PD_TITLE_FILL, 0);
     int tw = pd_text_width(label);
-    pd_text(c, x + (w - tw) / 2, pd_text_y(y, h), label, PD_TITLE_TEXT, PD_TITLE_SHADOW);
+    pd_text(c, x + (w - tw) / 2, pd_text_ink_y(y, h, label), label, PD_TITLE_TEXT, PD_TITLE_SHADOW);
     ui_add_hit(ui, x, y, w, h, id);
 }
 
@@ -133,11 +133,13 @@ void ui_status_badge(struct pd_canvas* c, int x, int y, uint32_t status) {
 
 void ui_notice(struct pd_canvas* c, const char* title, const char* line1, const char* line2) {
     int y = CONTENT_Y + 30;
-    int f = pd_list_box(c, MARGIN, y, c->w - 2 * MARGIN, 76);
-    int x = MARGIN + f + 6, w = c->w - 2 * (MARGIN + f + 6);
-    pd_text(c, x, y + f + 2, title, PD_VALUE, PD_VALUE_SHADOW);
-    if (line1) pd_text_fit(c, x, y + f + 22, w, line1, PD_LABEL, PD_LABEL_SHADOW);
-    if (line2) pd_text_fit(c, x, y + f + 40, w, line2, PD_LABEL, PD_LABEL_SHADOW);
+    int x = MARGIN + 12, w = c->w - 2*x;
+    int first = line1 ? pd_text_wrap_center(NULL, x, 0, w, 16, 3, line1, 0, 0) : 0;
+    int second = line2 ? pd_text_wrap_center(NULL, x, 0, w, 16, 4-first, line2, 0, 0) : 0;
+    pd_list_box(c, MARGIN, y, c->w - 2*MARGIN, 36 + (first + second)*16);
+    pd_text_fit_center(c, x, pd_text_ink_y(y + 6, 22, title), w, title, PD_VALUE, PD_VALUE_SHADOW);
+    if (first) pd_text_wrap_center(c, x, y + 28, w, 16, first, line1, PD_LABEL, PD_LABEL_SHADOW);
+    if (second) pd_text_wrap_center(c, x, y + 28 + first*16, w, 16, second, line2, PD_LABEL, PD_LABEL_SHADOW);
 }
 
 void ui_row(struct pd_canvas* c, int x, int y, int w, const char* label, const char* value, bool selected) {
