@@ -332,6 +332,21 @@ int pd_text_width(const char* s) {
     return w;
 }
 
+int pd_text_ink_y(int y, int height, const char* s) {
+    s = ud_tr(s);
+    int first = PD_FONT_HEIGHT, last = -1;
+    while (*s) {
+        const struct pd_glyph* glyph = pd_font_glyph(next_codepoint(&s));
+        for (int row = 0; row < PD_FONT_HEIGHT; ++row) {
+            if (!glyph->rows[row]) continue;
+            if (row < first) first = row;
+            if (row > last) last = row;
+        }
+    }
+    if (last < first) return y + (height - PD_FONT_HEIGHT) / 2;
+    return y + (height - (last - first + 1) + 1) / 2 - first;
+}
+
 static int text_width_raw(const char* s) {
     int w=0;while(*s)w+=pd_font_glyph(next_codepoint(&s))->advance;return w;
 }

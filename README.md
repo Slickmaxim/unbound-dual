@@ -88,7 +88,7 @@ To choose a different ROM, open **MENU → System → Unbound ROM**. A missing o
 | Item | Value |
 | --- | --- |
 | Application Title ID | `000400000BAC8200` |
-| Companion CIA version | `0.1.12` (Cube Layout preview) |
+| Companion CIA version | `0.1.13` (Cube Layout preview) |
 | Base emulator | gpSP 3D v0.1.7 |
 
 | Supported ROM | SHA-1 |

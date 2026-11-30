@@ -174,7 +174,7 @@ static void tabs(struct pd_ui* ui, struct pd_canvas* c, const struct pd_bag_pale
         int capTop = y + f + (tab_h - 2 * f - 13 + 1) / 2;
         int tx = x + f + 5, ty = capTop - 4;
         if (compact) {
-            int available=w-16, width=pd_text_width(name), mid=pd_text_y(y,tab_h);
+            int available=w-16, width=pd_text_width(name), mid=pd_text_ink_y(y,tab_h,name);
             if (width>available)
                 pd_text_narrow(c,x+8,mid,name,p->tabText,1,available,width);
             else

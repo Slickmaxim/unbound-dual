@@ -19,6 +19,35 @@ static void tap_id(int id){
  fprintf(stderr,"missing hit %d\n",id);abort();
 }
 static void image(const char*root,const char*name){char path[1024];snprintf(path,sizeof(path),"%s/%s.ppm",root,name);FILE*f=fopen(path,"wb");assert(f);fprintf(f,"P6\n320 240\n255\n");for(int i=0;i<320*240;++i){uint16_t c=output[i];unsigned char b[3]={(c>>11)*255/31,((c>>5)&63)*255/63,(c&31)*255/31};fwrite(b,1,3,f);}fclose(f);}
+static void check_cube_pocket_alignment(void)
+{
+    const uint16_t ink = ((0xe7edf9u >> 19) << 11) | (((0xe7edf9u >> 10) & 63) << 5) | ((0xe7edf9u >> 3) & 31);
+    enum ud_language original = ud_language_get();
+    for (int language = UD_ENGLISH; language < UD_LANGUAGE_COUNT; ++language) {
+        ud_language_set(language);
+        companion_draw(output);
+        int pockets = 0;
+        for (int i = 0; i < S->ui.hitCount; ++i) {
+            const struct pd_hit* h = &S->ui.hits[i];
+            if (h->id < HIT_BAG_TAB || h->id >= HIT_BAG_LIST) continue;
+            int first = h->h, last = -1;
+            for (int y = 0; y < h->h; ++y) {
+                for (int x = 8; x < h->w - 8; ++x) {
+                    if (output[(h->y+y)*320+h->x+x] != ink) continue;
+                    if (y < first) first = y;
+                    last = y;
+                }
+            }
+            assert(last >= first);
+            assert(abs(first - (h->h-1-last)) <= 1);
+            ++pockets;
+        }
+        assert(pockets > 1);
+    }
+    ud_language_set(original);
+    puts("Cube: visible pocket labels centered vertically in English, Spanish and Russian");
+}
+
 static void check_bag_partial_draw(void) {
  struct pd_snapshot saved=S->snap;
  memset(S->snap.bag,0,sizeof(S->snap.bag));S->snap.bagOk=true;
@@ -173,6 +202,7 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
   tap_id(9001);companion_draw(output);if(!f)image(argv[2],"bag");assert(S->ui.tab==PD_TAB_BAG);assert(companion_bag_open());
   check_bag_partial_draw();
   companion_options(true,false);
+  check_cube_pocket_alignment();
   check_bag_partial_draw();
   companion_options(false,false);
   if(!f)check_bag_item_touch();

@@ -59,6 +59,8 @@ int pd_text_narrow(struct pd_canvas* c, int x, int y, const char* utf8, uint32_t
 int pd_text_narrow_shifted(struct pd_canvas* c, int x, int y, const char* utf8, uint32_t color, int scale, int num, int den,
                            int shift);
 int pd_text_width(const char* utf8);
+// Choose the text origin from the visible glyph rows of the translated label.
+int pd_text_ink_y(int y, int height, const char* utf8);
 // Like pd_text, cut with "..." to fit max_w.
 int pd_text_fit(struct pd_canvas* c, int x, int y, int max_w, const char* utf8, uint32_t color, uint32_t shadow);
 // Game names/nicknames must not be treated as interface translation keys.
