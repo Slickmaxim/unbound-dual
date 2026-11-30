@@ -60,5 +60,39 @@ int main(void) {
     ud_language_set(UD_ENGLISH);
     scr_menu(&menu);
     assert(memcmp(russian, ui_canvas, sizeof(russian)));
+    const ui_row settings[] = {
+        {.kind=ROW_CHOICE,.label="Interface language",.value="English"},
+        {.kind=ROW_TOGGLE,.label="GPU Display",.on=1},
+        {.kind=ROW_SLIDER,.label="Brightness",.value="60%",.vmin=-10,.vmax=10,.v=2},
+        {.kind=ROW_ACTION,.label="Save state"},
+        {.kind=ROW_HEADER,.label="Settings"},
+        {.kind=ROW_INFO,.label="Version",.value="Unbound Dual v0.2.1 Settings preview"},
+    };
+    const ui_menu styled={.tabs=menu_tabs,.ntabs=6,.tab=1,.rows=settings,.nrows=6,.sel=1,
+        .help="Settings for this ROM.\nChanges are saved on exit."};
+    for (int language=0; language<UD_LANGUAGE_COUNT; ++language) {
+        ud_language_set(language);
+        scr_menu(&styled);
+        assert(scr_menu_hit(&styled,15,15).what==HIT_MENU_BACK);
+        unsigned tabs_hit=0;
+        for (int x=29;x<UI_W-4;++x) {
+            ui_hit hit=scr_menu_hit(&styled,x,15);
+            if (hit.what==HIT_TAB) tabs_hit|=1u<<hit.tab;
+            else assert(hit.what==HIT_NONE);
+        }
+        assert(tabs_hit==0x3f);
+        assert(scr_menu_hit(&styled,3,15).what==HIT_NONE);
+        assert(scr_menu_hit(&styled,100,MENU_LIST_Y+MENU_ROW_H-1).what==HIT_NONE);
+        assert(scr_menu_hit(&styled,193,MENU_LIST_Y+12).zone==ZONE_DEC);
+        assert(scr_menu_hit(&styled,295,MENU_LIST_Y+12).zone==ZONE_INC);
+        assert(scr_menu_hit(&styled,292,MENU_LIST_Y+MENU_ROW_H+12).zone==ZONE_TOGGLE);
+        int slider_y=MENU_LIST_Y+2*MENU_ROW_H+12;
+        assert(scr_menu_hit(&styled,150,slider_y).slider_v==-10);
+        assert(scr_menu_hit(&styled,203,slider_y).slider_v==0);
+        assert(scr_menu_hit(&styled,256,slider_y).slider_v==10);
+        assert(scr_menu_slider_value(&settings[2],320)==10);
+        assert(scr_menu_hit(&styled,100,MENU_LIST_Y+4*MENU_ROW_H+12).what==HIT_NONE);
+    }
+    puts("Settings: all localized tabs, Back, row gaps, switches and slider endpoints PASS");
     puts("Localization: English/Spanish/Russian config keys, Cyrillic glyphs and menu rendering PASS");
 }

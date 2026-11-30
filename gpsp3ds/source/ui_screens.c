@@ -33,229 +33,243 @@
 #define C_BAD     UI_RGB(0xFF, 0x6E, 0x6E)
 #define C_WARN    UI_RGB(0xFF, 0xC1, 0x5C)
 
-#define ROW_X  6
-#define ROW_W  (UI_W - 12)
-#define VAL_R  (ROW_X + ROW_W - 10)     /* right edge of values */
-#define CHOICE_W 120                    /* width of the < value > control */
+#define ROW_X 6
+#define ROW_W (UI_W - 12)
+#define ROW_H (MENU_ROW_H - 3)
+#define VAL_R (ROW_X + ROW_W - 10)
+#define CHOICE_W 120
 #define SLIDER_X0 150
 #define SLIDER_X1 (UI_W - 64)
+#define TAB_Y 3
+#define TAB_H 24
+#define BACK_X 4
+#define BACK_W 25
+#define TAB_X 33
+#define TAB_GAP 3
+#define MAX_TABS 8
 
-static void draw_help(int y, int h, const char *help, const char *note, int note_ok)
+#define C_EDGE UI_RGB(0x8B, 0x99, 0xB4)
+#define C_RIM UI_RGB(0x59, 0x69, 0x88)
+#define C_LOW UI_RGB(0x27, 0x36, 0x4F)
+#define C_INK UI_RGB(0xE7, 0xED, 0xF9)
+#define C_NOTE UI_RGB(0xB0, 0xBD, 0xD5)
+
+static void menu_frame(int x, int y, int w, int h, int radius, uint16_t edge, uint16_t fill)
 {
-   ui_fill(0, y, UI_W, h, C_BG2);
-   ui_fill(0, y, UI_W, 1, C_PANEL);
-   if (note && note[0])
-   {
-      ui_circle(14, y + 13, 4, note_ok ? C_GOOD : C_BAD);
-      ui_text(&ui_font_body, 24, y + 4, note, note_ok ? C_GOOD : C_BAD, UI_W - 32);
+   ui_rrect(x,y,w,h,radius,edge);
+   ui_rrect(x+1,y+1,w-2,h-2,radius-1,fill);
+}
+
+static void menu_tile(int x, int y, int w, int h, int selected)
+{
+   menu_frame(x,y,w,h,5,selected ? C_EDGE : C_RIM,selected ? C_ROW_SEL : C_ROW);
+   ui_fill(x+2,y+h/2,w-4,h/2-2,selected ? C_ROW : C_LOW);
+}
+
+static void menu_text(const ui_font *font, int x, int y, int h, const char *label,
+                      uint16_t color, int width, bool centered)
+{
+   const char *s=ud_tr(label);
+   int first=font->height, last=-1, advance=0;
+   while (*s) {
+      const ui_glyph *glyph=ui_glyph_of(font,ui_utf8_next(&s));
+      advance+=glyph->adv;
+      if (!glyph->h) continue;
+      if (glyph->y<first) first=glyph->y;
+      if (glyph->y+glyph->h-1>last) last=glyph->y+glyph->h-1;
+   }
+   if (last<first) return;
+   if (centered && advance<width) x+=(width-advance)/2;
+   ui_text(font,x,y+(h-(last-first+1)+1)/2-first,label,color,width);
+}
+
+static const ui_font *fit_font(const ui_font *preferred, const char *value, int width)
+{
+   return ui_text_w(preferred,value)>width ? &ui_font_small : preferred;
+}
+
+static void draw_help(const char *help, const char *note, int note_ok)
+{
+   const int top=MENU_FOOT_Y, height=UI_H-top-3;
+   menu_frame(4,top,312,height,5,C_RIM,C_BG2);
+   if (note && *note) {
+      ui_circle(13,top+height/2,3,note_ok ? C_GOOD : C_BAD);
+      menu_text(&ui_font_small,22,top,height,note,note_ok ? C_GOOD : C_BAD,286,false);
       return;
    }
-   if (help)
-   {
+   if (!help || !*help) return;
+   const char *nl=strchr(help,'\n');
+   if (nl) {
       char line[224];
-      const char *nl = strchr(help, '\n');
-      int ly = y + 4;
-      if (nl)
-      {
-         int n = (int)(nl - help);
-         if (n >= (int)sizeof(line)) n = sizeof(line) - 1;
-         memcpy(line, help, n);
-         line[n] = 0;
-         ui_text(&ui_font_small, 10, ly, line, C_DIM, UI_W - 20);
-         ui_text(&ui_font_small, 10, ly + 15, nl + 1, C_DIM, UI_W - 20);
-      }
-      else
-         ui_text(&ui_font_small, 10, ly + 7, help, C_DIM, UI_W - 20);
+      size_t n=(size_t)(nl-help);
+      if (n>=sizeof(line)) n=sizeof(line)-1;
+      // The cut must end between characters for localized help.
+      while (n && ((unsigned char)help[n]&0xc0)==0x80) --n;
+      memcpy(line,help,n);
+      line[n]=0;
+      menu_text(&ui_font_small,11,top+1,12,line,C_NOTE,298,false);
+      menu_text(&ui_font_small,11,top+14,12,nl+1,C_NOTE,298,false);
+   } else {
+      menu_text(&ui_font_small,11,top,height,help,C_NOTE,298,false);
    }
 }
 
 static void draw_toggle(int rx, int cy, int on, int disabled)
 {
-   int w = 36, h = 20, x = rx - w, y = cy - h / 2;
-   ui_rrect(x, y, w, h, h / 2, on && !disabled ? C_ACCENT : C_TRACK);
-   ui_circle(on ? x + w - h / 2 - 1 : x + h / 2, cy, 7, disabled ? C_DIM : C_TEXT);
+   int x=rx-38, y=cy-9;
+   uint16_t border=disabled ? C_FAINT : C_RIM;
+   uint16_t fill=on && !disabled ? UI_RGB(0x2E,0x68,0x54) : C_BG2;
+   menu_frame(x,y,38,18,7,border,fill);
+   ui_rrect(on ? rx-15 : x+4,y+4,11,10,3,
+            disabled ? C_DIM : on ? C_GOOD : C_NOTE);
 }
 
 static void draw_choice(int rx, int y, int h, const char *value, int sel, int disabled)
 {
-   int x0 = rx - CHOICE_W, cy = y + h / 2;
-   uint16_t ac = disabled ? C_FAINT : (sel ? C_ACCENT : C_DIM);
-   ui_rrect(x0, y + 4, CHOICE_W, h - 8, (h - 8) / 2, sel ? C_ROW : C_BG2);
-   ui_arrow(x0 + 12, cy, 4, -1, ac);
-   ui_arrow(rx - 12, cy, 4, 1, ac);
-   {
-      const ui_font *f = &ui_font_bold;
-      int maxw = CHOICE_W - 40;
-      int tw = ui_text_w(f, value);
-      if (tw > maxw)
-      {
-         f = &ui_font_small;
-         tw = ui_text_w(f, value);
-         if (tw > maxw) tw = maxw;
-      }
-      ui_text_vc(f, x0 + (CHOICE_W - tw) / 2, y, h, value, disabled ? C_DIM : C_TEXT, maxw);
-   }
+   int x=rx-CHOICE_W, cy=y+h/2, label_width=CHOICE_W-38;
+   uint16_t arrow=disabled ? C_FAINT : sel ? C_ACCENT : C_NOTE;
+   menu_frame(x,y+3,CHOICE_W,h-6,5,C_RIM,C_BG2);
+   ui_arrow(x+11,cy,4,-1,arrow);
+   ui_arrow(rx-11,cy,4,1,arrow);
+   menu_text(fit_font(&ui_font_bold,value,label_width),x+19,y,h,value,
+             disabled ? C_DIM : C_INK,label_width,true);
+}
+
+int scr_menu_slider_value(const ui_row *row, int x)
+{
+   int clamped=x<SLIDER_X0 ? SLIDER_X0 : x>SLIDER_X1 ? SLIDER_X1 : x;
+   int track=SLIDER_X1-SLIDER_X0;
+   return row->vmin + ((clamped-SLIDER_X0)*(row->vmax-row->vmin)+track/2)/track;
 }
 
 static void draw_slider(int y, int h, const ui_row *r, int sel)
 {
-   int cy = y + h / 2, x0 = SLIDER_X0, x1 = SLIDER_X1;
-   int span = r->vmax - r->vmin, kx;
-   if (span <= 0) span = 1;
-   kx = x0 + (r->v - r->vmin) * (x1 - x0) / span;
-   ui_rrect(x0, cy - 2, x1 - x0, 4, 2, C_TRACK);
-   /* fill from the neutral point (0 if in range, else the minimum) */
-   {
-      int zero = (r->vmin < 0 && r->vmax > 0) ? x0 + (0 - r->vmin) * (x1 - x0) / span : x0;
-      int a = zero < kx ? zero : kx, b = zero < kx ? kx : zero;
-      if (b > a)
-         ui_rrect(a, cy - 2, b - a, 4, 2, r->disabled ? C_FAINT : C_ACCENT);
-   }
-   ui_circle(kx, cy, sel ? 8 : 7, r->disabled ? C_DIM : C_TEXT);
-   if (sel)
-      ui_circle(kx, cy, 3, C_ACCENT);
-   ui_text_right(&ui_font_bold, VAL_R, y + (h - ui_font_bold.ascent) / 2 - 1, r->value ? r->value : "",
-                 r->disabled ? C_DIM : C_TEXT);
+   int cy=y+h/2, x0=SLIDER_X0, x1=SLIDER_X1;
+   int span=r->vmax-r->vmin;
+   if (span<=0) span=1;
+   int kx=x0+(r->v-r->vmin)*(x1-x0)/span;
+   int zero=(r->vmin<0&&r->vmax>0) ? x0-r->vmin*(x1-x0)/span : x0;
+   int a=zero<kx ? zero : kx, b=zero<kx ? kx : zero;
+   menu_frame(x0,cy-3,x1-x0,6,2,C_RIM,C_BG2);
+   if (b>a) ui_fill(a,cy-1,b-a,3,r->disabled ? C_FAINT : C_ACCENT);
+   menu_frame(kx-5,cy-6,11,12,3,sel ? C_ACCENT : C_RIM,r->disabled ? C_DIM : C_INK);
+   menu_text(&ui_font_small,SLIDER_X1+8,y,h,r->value ? r->value : "",r->disabled ? C_DIM : C_INK,
+             VAL_R-SLIDER_X1-8,true);
 }
 
-/* tab widths follow their labels (bold, as when selected), the spare
- * width shared out evenly */
-#define MAX_TABS 8
+// Drawing and touch share the same rectangles. Localized labels get a wider
+// tile whenever space permits.
 static void tab_layout(const ui_menu *m, int *xs, int *ws)
 {
-   int i, used = 0, spare, x = 0, n = m->ntabs < MAX_TABS ? m->ntabs : MAX_TABS;
-   for (i = 0; i < n; i++)
-   {
-      ws[i] = ui_text_w(&ui_font_bold, m->tabs[i]);
-      used += ws[i];
+   int n=m->ntabs<MAX_TABS ? m->ntabs : MAX_TABS, total=0, x=TAB_X;
+   for (int i=0;i<n;++i) {
+      ws[i]=ui_text_w(&ui_font_bold,m->tabs[i])+10;
+      total+=ws[i];
    }
-   spare = UI_W - used;
-   for (i = 0; i < n; i++)
-   {
-      int add = spare / (n - i);
-      spare -= add;
-      ws[i] += add;
-      xs[i] = x;
-      x += ws[i];
+   int available=UI_W-4-TAB_X-(n-1)*TAB_GAP;
+   for (int i=0;i<n;++i) {
+      int wanted=ws[i];
+      int width=total>available ? wanted*available/total : wanted+(available-total)/(n-i);
+      xs[i]=x;
+      ws[i]=width;
+      x+=width+TAB_GAP;
+      available-=width;
+      total-=wanted;
    }
 }
 
 void scr_menu(const ui_menu *m)
 {
-   int i, xs[MAX_TABS], ws[MAX_TABS];
-   tab_layout(m, xs, ws);
+   int xs[MAX_TABS],ws[MAX_TABS];
+   tab_layout(m,xs,ws);
    ui_clear(C_BG);
 
-   /* tabs */
-   ui_vgradient(0, 0, UI_W, MENU_TAB_H, C_BG2, C_BG);
-   for (i = 0; i < m->ntabs && i < MAX_TABS; i++)
-   {
-      int x = xs[i], tw = ws[i];
-      int on = i == m->tab;
-      if (on)
-      {
-         ui_rrect(x + 4, 4, tw - 8, MENU_TAB_H - 8, 10, C_ROW_SEL);
-         ui_fill(x + tw / 2 - 12, MENU_TAB_H - 3, 24, 3, C_ACCENT);
-      }
-      {
-         const ui_font *f = on ? &ui_font_bold : &ui_font_body;
-         int w = ui_text_w(f, m->tabs[i]);
-         ui_text_vc(f, x + (tw - w) / 2, 2, MENU_TAB_H - 4, m->tabs[i], on ? C_TEXT : C_DIM, 0);
-      }
+   menu_tile(BACK_X,TAB_Y,BACK_W,TAB_H,0);
+   ui_arrow(BACK_X+BACK_W/2,TAB_Y+TAB_H/2,5,-1,C_INK);
+   for (int i=0;i<m->ntabs && i<MAX_TABS;++i) {
+      int on=i==m->tab, width=ws[i]-6;
+      const ui_font *font=fit_font(on ? &ui_font_bold : &ui_font_body,m->tabs[i],width);
+      menu_tile(xs[i],TAB_Y,ws[i],TAB_H,on);
+      menu_text(font,xs[i]+3,TAB_Y,TAB_H,m->tabs[i],on ? C_INK : C_NOTE,width,true);
+      if (on) ui_fill(xs[i]+ws[i]/2-5,TAB_Y+TAB_H-3,10,1,C_ACCENT);
    }
 
-   /* rows */
-   for (i = 0; i < MENU_ROWS_VIS && m->scroll + i < m->nrows; i++)
-   {
-      const ui_row *r = &m->rows[m->scroll + i];
-      int y = MENU_LIST_Y + i * MENU_ROW_H, h = MENU_ROW_H - 3;
-      int sel = m->scroll + i == m->sel;
-      if (r->kind == ROW_HEADER)
-      {
-         ui_text_vc(&ui_font_small, ROW_X + 6, y + 6, h - 6, r->label, C_ACCENT, 0);
+   for (int i=0;i<MENU_ROWS_VIS && m->scroll+i<m->nrows;++i) {
+      const ui_row *r=&m->rows[m->scroll+i];
+      int y=MENU_LIST_Y+i*MENU_ROW_H, h=ROW_H;
+      int selected=m->scroll+i==m->sel;
+      if (r->kind==ROW_HEADER) {
+         menu_text(&ui_font_bold,ROW_X+6,y,h,r->label,C_ACCENT,ROW_W-12,false);
          continue;
       }
-      ui_rrect(ROW_X, y, ROW_W, h, 8, sel ? C_ROW_SEL : C_PANEL);
-      if (sel)
-         ui_fill(ROW_X, y + 6, 3, h - 12, C_ACCENT);
-      {
-         uint16_t lc = r->disabled ? C_DIM : (r->kind == ROW_ACTION && r->danger ? C_BAD : C_TEXT);
-         int maxw = r->kind == ROW_SLIDER ? SLIDER_X0 - ROW_X - 22 :
-                    r->kind == ROW_CHOICE ? ROW_W - CHOICE_W - 26 : ROW_W - 60;
-         ui_text_vc(&ui_font_body, ROW_X + 12, y, h, r->label, lc, maxw);
+      menu_frame(ROW_X,y,ROW_W,h,5,selected ? C_EDGE : C_RIM,selected ? C_ROW : C_PANEL);
+      if (selected) ui_rrect(ROW_X+3,y+5,2,h-10,1,C_ACCENT);
+
+      uint16_t label_color=r->disabled ? C_DIM : r->danger ? C_BAD : C_INK;
+      int label_width=ROW_W-36;
+      if (r->kind==ROW_SLIDER) label_width=SLIDER_X0-ROW_X-24;
+      if (r->kind==ROW_CHOICE) label_width=ROW_W-CHOICE_W-26;
+      if (r->kind==ROW_TOGGLE) label_width=ROW_W-67;
+      if ((r->kind==ROW_ACTION || r->kind==ROW_INFO) && r->value) {
+         int value_right=r->kind==ROW_ACTION ? VAL_R-14 : VAL_R;
+         int value_width=ui_text_w(&ui_font_small,r->value), max_value=ROW_W-98;
+         if (value_width>max_value) value_width=max_value;
+         label_width=value_right-value_width-(ROW_X+12)-9;
+         if (value_width>0)
+            menu_text(&ui_font_small,value_right-value_width,y,h,r->value,C_NOTE,value_width,false);
       }
-      switch (r->kind)
-      {
-         case ROW_ACTION:
-            ui_arrow(VAL_R - 4, y + h / 2, 4, 1, sel ? C_ACCENT : C_FAINT);
-            if (r->value)
-               ui_text_right(&ui_font_small, VAL_R - 14, y + (h - ui_font_small.ascent) / 2, r->value, C_DIM);
-            break;
-         case ROW_CHOICE:
-            draw_choice(VAL_R + 4, y, h, r->value ? r->value : "", sel, r->disabled);
-            break;
-         case ROW_TOGGLE:
-            draw_toggle(VAL_R, y + h / 2, r->on, r->disabled);
-            break;
-         case ROW_SLIDER:
-            draw_slider(y, h, r, sel);
-            break;
-         case ROW_INFO:
-            ui_text_right(&ui_font_body, VAL_R, y + (h - ui_font_body.ascent) / 2, r->value ? r->value : "", C_DIM);
-            break;
+      menu_text(fit_font(&ui_font_body,r->label,label_width),ROW_X+12,y,h,
+                r->label,label_color,label_width,false);
+      switch (r->kind) {
+         case ROW_ACTION: ui_arrow(VAL_R-4,y+h/2,4,1,selected ? C_ACCENT : C_NOTE); break;
+         case ROW_CHOICE: draw_choice(VAL_R+4,y,h,r->value ? r->value : "",selected,r->disabled); break;
+         case ROW_TOGGLE: draw_toggle(VAL_R,y+h/2,r->on,r->disabled); break;
+         case ROW_SLIDER: draw_slider(y,h,r,selected); break;
       }
    }
 
-   /* scroll indicator */
-   if (m->nrows > MENU_ROWS_VIS)
-   {
-      int track = MENU_ROWS_VIS * MENU_ROW_H - 6;
-      int bar = track * MENU_ROWS_VIS / m->nrows;
-      int pos = (track - bar) * m->scroll / (m->nrows - MENU_ROWS_VIS);
-      ui_rrect(UI_W - 4, MENU_LIST_Y + pos, 3, bar, 1, C_FAINT);
+   if (m->nrows>MENU_ROWS_VIS) {
+      int track=MENU_ROWS_VIS*MENU_ROW_H-4, bar=track*MENU_ROWS_VIS/m->nrows;
+      if (bar<6) bar=6;
+      int pos=(track-bar)*m->scroll/(m->nrows-MENU_ROWS_VIS);
+      ui_rrect(UI_W-4,MENU_LIST_Y,2,track,1,C_BG2);
+      ui_rrect(UI_W-4,MENU_LIST_Y+pos,2,bar,1,C_RIM);
    }
-
-   draw_help(MENU_FOOT_Y, UI_H - MENU_FOOT_Y, m->help, m->note, m->note_ok);
+   draw_help(m->help,m->note,m->note_ok);
 }
 
 ui_hit scr_menu_hit(const ui_menu *m, int x, int y)
 {
-   ui_hit h = { HIT_NONE, 0, 0, ZONE_LABEL, 0 };
-   if (y < MENU_TAB_H)
-   {
-      int xs[MAX_TABS], ws[MAX_TABS], i;
-      tab_layout(m, xs, ws);
-      h.what = HIT_TAB;
-      h.tab = m->ntabs - 1;
-      for (i = 0; i < m->ntabs && i < MAX_TABS; i++)
-         if (x < xs[i] + ws[i])
-         {
-            h.tab = i;
-            break;
+   ui_hit h={HIT_NONE,0,0,ZONE_LABEL,0};
+   if (y>=TAB_Y && y<TAB_Y+TAB_H) {
+      if (x>=BACK_X && x<BACK_X+BACK_W) {
+         h.what=HIT_MENU_BACK;
+         return h;
+      }
+      int xs[MAX_TABS],ws[MAX_TABS];
+      tab_layout(m,xs,ws);
+      for (int i=0;i<m->ntabs && i<MAX_TABS;++i)
+         if (x>=xs[i] && x<xs[i]+ws[i]) {
+            h.what=HIT_TAB;
+            h.tab=i;
+            return h;
          }
-      return h;
    }
-   if (y >= MENU_LIST_Y && y < MENU_LIST_Y + MENU_ROWS_VIS * MENU_ROW_H)
-   {
-      int idx = m->scroll + (y - MENU_LIST_Y) / MENU_ROW_H;
-      const ui_row *r;
-      if (idx >= m->nrows)
+   if (x>=ROW_X && x<ROW_X+ROW_W && y>=MENU_LIST_Y && y<MENU_LIST_Y+MENU_ROWS_VIS*MENU_ROW_H) {
+      int offset=y-MENU_LIST_Y;
+      int idx=m->scroll+offset/MENU_ROW_H;
+      if (idx>=m->nrows || offset%MENU_ROW_H>=ROW_H || m->rows[idx].kind==ROW_HEADER)
          return h;
-      r = &m->rows[idx];
-      if (r->kind == ROW_HEADER)
-         return h;
-      h.what = HIT_ROW;
-      h.row = idx;
-      if (r->kind == ROW_CHOICE && x >= VAL_R + 4 - CHOICE_W)
-         h.zone = x < VAL_R + 4 - CHOICE_W / 2 ? ZONE_DEC : ZONE_INC;
-      else if (r->kind == ROW_TOGGLE)
-         h.zone = ZONE_TOGGLE;
-      else if (r->kind == ROW_SLIDER && x >= SLIDER_X0 - 12 && x <= SLIDER_X1 + 12)
-      {
-         int span = r->vmax - r->vmin;
-         int xx = x < SLIDER_X0 ? SLIDER_X0 : x > SLIDER_X1 ? SLIDER_X1 : x;
-         h.zone = ZONE_SLIDER;
-         h.slider_v = r->vmin + ((xx - SLIDER_X0) * span + (SLIDER_X1 - SLIDER_X0) / 2) / (SLIDER_X1 - SLIDER_X0);
+      const ui_row *r=&m->rows[idx];
+      h.what=HIT_ROW;
+      h.row=idx;
+      if (r->kind==ROW_CHOICE && x>=VAL_R+4-CHOICE_W)
+         h.zone=x<VAL_R+4-CHOICE_W/2 ? ZONE_DEC : ZONE_INC;
+      else if (r->kind==ROW_TOGGLE)
+         h.zone=ZONE_TOGGLE;
+      else if (r->kind==ROW_SLIDER && x>=SLIDER_X0-12 && x<=SLIDER_X1+12) {
+         h.zone=ZONE_SLIDER;
+         h.slider_v=scr_menu_slider_value(r,x);
       }
    }
    return h;

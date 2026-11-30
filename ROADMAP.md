@@ -253,3 +253,5 @@ Sonic Advance 1 and 2, Ace Combat Advance, Asterix, Downhill Jam, Pokémon Emera
 - Vertically centered Cube pockets using the visible glyph bounds, including accented and Cyrillic labels.
 
 - Cube and dashboard UI audit: centered action labels by glyph bounds, centered and enlarged Use, reserved a feedback footer, and made the PP move picker modal with a visible Cancel button. Taps released outside their original control now cancel.
+
+- The gpSP settings screen now uses the dashboard's framed tiles, selectable rows and controls. Drawing and input share tab geometry and slider mapping. A touch Back button resumes the game.

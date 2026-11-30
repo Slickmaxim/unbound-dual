@@ -36,9 +36,10 @@ typedef struct {
 
 void scr_menu(const ui_menu *m);
 
-enum { HIT_NONE, HIT_TAB, HIT_ROW };
+enum { HIT_NONE, HIT_TAB, HIT_ROW, HIT_MENU_BACK };
 enum { ZONE_LABEL, ZONE_DEC, ZONE_INC, ZONE_SLIDER, ZONE_TOGGLE };
 typedef struct { int what, tab, row, zone, slider_v; } ui_hit;
+int scr_menu_slider_value(const ui_row *row, int x);
 ui_hit scr_menu_hit(const ui_menu *m, int x, int y);
 
 /* ---- game list ---- */

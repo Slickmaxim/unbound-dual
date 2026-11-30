@@ -3340,7 +3340,7 @@ static void menu_build(int tab)
          else
             snprintf(about, sizeof(about), FRONTEND_NAME
 #ifdef CP_ENABLED
-                     " v" UPDATE_VERSION " Cube UI preview"
+                     " v" UPDATE_VERSION " Settings preview"
 #else
                      " " GPSP3D_VERSION
 #endif
@@ -3579,7 +3579,8 @@ static bool game_menu(void)
    /* a tap on a toggle/choice/button acts when the finger lifts without
     * having moved, so dragging the list doesn't change what it starts on */
    int tap_id = 0, tap_dir = 0, tap_row = -1;
-   bool tap_activate = false;
+   bool tap_activate = false, tap_back = false;
+   int touch_x = 0, touch_y = 0;
    float last_slider = osGet3DSliderState();
    ui_menu m;
 
@@ -3647,6 +3648,7 @@ static bool game_menu(void)
       {
          touchPosition tp;
          hidTouchRead(&tp);
+         touch_x = tp.px; touch_y = tp.py;
          if (!touch_down)
          {
             ui_hit h = scr_menu_hit(&m, tp.px, tp.py);
@@ -3655,6 +3657,7 @@ static bool game_menu(void)
             touch_moved = 0;
             drag_row = -1;
             tap_id = 0; tap_dir = 0; tap_row = -1; tap_activate = false;
+            tap_back = h.what == HIT_MENU_BACK;
             if (h.what == HIT_TAB && h.tab != tab)
             {
                sel_of_tab[tab] = sel;
@@ -3696,9 +3699,7 @@ static bool game_menu(void)
             if (drag_row >= 0 && drag_row == sel)
             {
                /* dragging a slider */
-               int span = rows[sel].vmax - rows[sel].vmin;
-               int x0 = 150, x1 = UI_W - 64, xx = tp.px < x0 ? x0 : tp.px > x1 ? x1 : tp.px;
-               int v = rows[sel].vmin + ((xx - x0) * span + (x1 - x0) / 2) / (x1 - x0);
+               int v = scr_menu_slider_value(&rows[sel],tp.px);
                if (v != rows[sel].v)
                {
                   act_id = mrows[sel].id; act_has_v = 1; act_v = v;
@@ -3724,6 +3725,10 @@ static bool game_menu(void)
       }
       else
       {
+         if (touch_down && !touch_moved && tap_back &&
+             scr_menu_hit(&m,touch_x,touch_y).what == HIT_MENU_BACK)
+            break;
+         tap_back = false;
          if (touch_down && !touch_moved && tap_row >= 0 && tap_row == sel)
          {
             /* a tap, not a drag: now do what was tapped */
