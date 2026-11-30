@@ -79,6 +79,11 @@ bool cp_ui_touch(struct pd_ui*ui,int phase,int x,int y){
         int id=ui->pressedId;ui->pressedId=-1;
         if(ui->barDragging){ui->barDragging=false;ui->dragging=false;return false;}
         if(!ui->dragging&&id==CP_HIT_MENU)return true;
+        if(ui->dragging && ui->touchScroll && ui->tab==PD_TAB_DEX && !ui->dexOpen) {
+            int movement=ui->touchLastY-ui->touchY0;
+            if(movement>20) cp_dex_touch(ui,HIT_DEX_PREV);
+            else if(movement<-20) cp_dex_touch(ui,HIT_DEX_NEXT);
+        }
         if(!ui->dragging)activate(ui,id);ui->dragging=false;return false;}
     int id=-1;bool scroll=false;
     for(int i=ui->hitCount-1;i>=0;--i){const struct pd_hit*h=&ui->hits[i];if(x>=h->x&&x<h->x+h->w&&y>=h->y&&y<h->y+h->h){id=h->id;scroll=h->scroll;break;}}

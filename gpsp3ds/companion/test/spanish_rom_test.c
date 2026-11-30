@@ -6,6 +6,7 @@
 #include "../vendor/pd_tables.h"
 #include "../vendor/pd_font.h"
 #include "../vendor/pd_icon.h"
+#include "../vendor/pd_dex.h"
 #include <assert.h>
 #include <stdio.h>
 unsigned char ewram[512*1024],iwram[64*1024];
@@ -112,6 +113,9 @@ int main(int argc,char**argv){
  for(const unsigned char*p=(const unsigned char*)marks;*p;){unsigned cp=*p++;if(cp>=0xc0)cp=(cp&31)<<6|(*p++&63);assert(pd_font_glyph(cp)->codepoint==cp);}
  uint32_t a[100*20]={0},b[100*20]={0};struct pd_canvas ca,cb;pd_canvas_init(&ca,100,20,a);pd_canvas_init(&cb,100,20,b);
  ud_language_set(0);pd_text_fit_raw(&ca,0,0,100,"CUBE",0xffffff,PD_NO_SHADOW);ud_language_set(1);pd_text_fit_raw(&cb,0,0,100,"CUBE",0xffffff,PD_NO_SHADOW);assert(!memcmp(a,b,sizeof(a)));
+ struct pd_dex_entry entry;
+ assert(pd_dex_entry(&S->game,1,&entry));
+ assert(!strcmp(entry.category,english_za ? "Seed" : "Semilla"));
  assert(companion_update(1));assert(S->snap.partyCount==1&&S->snap.party[0].species==496&&S->snap.party[0].hp==34);
  companion_options(true,false);
  companion_dashboard_battery(5);

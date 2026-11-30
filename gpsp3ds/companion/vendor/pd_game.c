@@ -690,6 +690,7 @@ identified:
             localized.text = profile->text ? profile->text : PD_CONFIG_UNBOUND.text;
             localized.cyrillic = profile->language == 'R';
             if (localized.cyrillic) localized.probeCategory = "Семя";
+            if (profile->language == 'S') localized.probeCategory = "SEMILLA";
             localized.itemDescs = &items;
             localized.speciesInfo = profile->speciesInfo;
             localized.speciesCount = localized.text->speciesCount;

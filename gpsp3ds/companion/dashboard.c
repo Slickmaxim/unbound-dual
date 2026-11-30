@@ -196,6 +196,7 @@ void cp_dex_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
     }
     // The save and the ROM jointly bound the list on each supported build.
     int count = s->dexCount < g->cfg->nationalCount ? s->dexCount : g->cfg->nationalCount;
+    ui_add_scroll_hit(ui,5,35,310,DEX_ROWS*23,HIT_DEX_LIST);
     for (int i = 0; i < DEX_ROWS && i+ui->dexScroll < count; ++i) {
         int national = 1+i+ui->dexScroll, y = 35+23*i;
         int species = pd_dex_species(g,national);
@@ -205,7 +206,7 @@ void cp_dex_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
                  seen ? pd_species_name(g,species,name,sizeof(name)) : "???");
         panel(c,5,y,310,22,PANEL);
         pd_text_fit_raw(c,13,y+3,273,label,seen ? INK : MUTED,PD_NO_SHADOW);
-        if (seen) ui_add_hit(ui,5,y,310,22,HIT_DEX_ROW+national);
+        if (seen) ui_add_scroll_hit(ui,5,y,310,22,HIT_DEX_ROW+national);
         if (pd_dex_caught(s,national)) ui_mono(c,&PD_ICON_CHECK,292,y+6,1,0x72da71);
     }
     if (ui->dexScroll > 0) button(ui,c,5,175,88,27,"PREV",NULL,&PD_ICON_ARROW_BACK,HIT_DEX_PREV);
@@ -216,7 +217,11 @@ bool cp_dex_touch(struct pd_ui *ui, int id)
 {
     if (id == HIT_BACK && ui->dexOpen > 0) ui->dexOpen = 0;
     else if (id == HIT_DEX_PREV && ui->dexScroll >= DEX_ROWS) ui->dexScroll -= DEX_ROWS;
-    else if (id == HIT_DEX_NEXT) ui->dexScroll += DEX_ROWS;
+    else if (id == HIT_DEX_NEXT) {
+        int count = ui->drawn->dexCount < ui->drawnGame->cfg->nationalCount ?
+                    ui->drawn->dexCount : ui->drawnGame->cfg->nationalCount;
+        if (ui->dexScroll+DEX_ROWS < count) ui->dexScroll += DEX_ROWS;
+    }
     else if (id > HIT_DEX_ROW && id < HIT_DEX_READ_ONLY) {
         int national = id-HIT_DEX_ROW;
         struct pd_dex_entry entry;

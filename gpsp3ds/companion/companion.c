@@ -391,9 +391,14 @@ void companion_feedback(unsigned us){if(S&&us>3000&&S->interval<1000)S->interval
 // battle bookkeeping and guide flags must not invalidate an unchanged page.
 static bool visible_changed(const struct pd_snapshot *a, const struct pd_snapshot *b, enum pd_tab tab) {
     if(a->valid!=b->valid)return true;
-    if(tab==PD_TAB_PARTY || tab==PD_TAB_DASHBOARD){
-        bool party_changed=a->partyCount!=b->partyCount || memcmp(a->party,b->party,sizeof(a->party));
-        if(tab==PD_TAB_PARTY || party_changed) return party_changed;
+    if(tab==PD_TAB_PARTY)return a->partyCount!=b->partyCount || memcmp(a->party,b->party,sizeof(a->party));
+    if(tab==PD_TAB_DASHBOARD){
+        if(a->partyCount!=b->partyCount)return true;
+        for(int i=0;i<a->partyCount;++i){
+            const struct pd_mon *x=&a->party[i], *y=&b->party[i];
+            if(x->species!=y->species || x->hp!=y->hp || x->maxHp!=y->maxHp ||
+               x->egg!=y->egg || x->shiny!=y->shiny)return true;
+        }
     }
     if(tab==PD_TAB_DEX)return a->dexOk!=b->dexOk || a->dexCount!=b->dexCount ||
         memcmp(a->dexSeen,b->dexSeen,sizeof(a->dexSeen)) ||
