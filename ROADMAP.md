@@ -241,3 +241,8 @@ Sonic Advance 1 and 2, Ace Combat Advance, Asterix, Downhill Jam, Pokémon Emera
 
 - **Cube → Use** opens Unbound’s native battle inventory and selects supported items through normal GBA inputs. The game checks whether each item is allowed, prompts for a target and handles item consumption.
 - The shortcut is available from the battle command menu on verified ROM builds. A physical game input, the emulator menu or suspension cancels pending navigation.
+
+## Dashboard redesign
+
+- Added a dark-blue touch dashboard from the shared design with a live Borrius map, party sprites and HP, battery indicator, and shortcuts to the Pokédex, Cube, map, settings and trainer card.
+- The Pokédex uses ROM entries and the player's seen/caught save flags. The dashboard has five shortcuts and leaves the concept's tracker position empty.

@@ -347,6 +347,9 @@ bool companion_load(const uint8_t header[192],size_t size,cp_read_fn read,
     S->settings.darkMode=cp_dark_mode;
     pd_look_apply(&S->game,&S->settings);
     cp_ui_init(&S->ui,&S->settings);
+#ifdef COMPANION_NATIVE
+    S->ui.tab=PD_TAB_PARTY;
+#endif
     // Asset discovery happens with emulation paused, never in the game loop.
     cp_progress("Reading cache",0,0);
     // Older ES caches can be valid yet lack a translated font/status sheet,
@@ -373,6 +376,13 @@ void companion_options(bool dark,bool smooth){
 bool companion_supported(void){return supported;}
 const char*companion_error(void){return error;}
 void companion_invalidate(void){if(S){S->dirty=true;S->bag_list_only=false;}}
+bool companion_dashboard_open(void){return supported&&S&&S->ui.tab==PD_TAB_DASHBOARD;}
+void companion_dashboard_battery(int level)
+{
+    if(!S || S->ui.dashboardBattery==level) return;
+    S->ui.dashboardBattery=level;
+    if(companion_dashboard_open()) companion_invalidate();
+}
 bool companion_bag_open(void){return supported&&S&&S->ui.tab==PD_TAB_BAG;}
 unsigned companion_interval_ms(void){return S?S->interval:1000;}
 size_t companion_memory(void){return cp_memory_used();}
@@ -381,7 +391,13 @@ void companion_feedback(unsigned us){if(S&&us>3000&&S->interval<1000)S->interval
 // battle bookkeeping and guide flags must not invalidate an unchanged page.
 static bool visible_changed(const struct pd_snapshot *a, const struct pd_snapshot *b, enum pd_tab tab) {
     if(a->valid!=b->valid)return true;
-    if(tab==PD_TAB_PARTY)return a->partyCount!=b->partyCount || memcmp(a->party,b->party,sizeof(a->party));
+    if(tab==PD_TAB_PARTY || tab==PD_TAB_DASHBOARD){
+        bool party_changed=a->partyCount!=b->partyCount || memcmp(a->party,b->party,sizeof(a->party));
+        if(tab==PD_TAB_PARTY || party_changed) return party_changed;
+    }
+    if(tab==PD_TAB_DEX)return a->dexOk!=b->dexOk || a->dexCount!=b->dexCount ||
+        memcmp(a->dexSeen,b->dexSeen,sizeof(a->dexSeen)) ||
+        memcmp(a->dexCaught,b->dexCaught,sizeof(a->dexCaught));
     if(tab==PD_TAB_BAG)return a->bagOk!=b->bagOk || memcmp(a->bag,b->bag,sizeof(a->bag));
     if(tab==PD_TAB_CARD){
         struct pd_card_info x,y;bool ax=pd_card_info(&S->game,a,&x),by=pd_card_info(&S->game,b,&y);

@@ -7,6 +7,15 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Dark slate frames shared by the companion dashboard and emulator menus. */
+#ifdef CP_ENABLED
+#define C_BG      UI_RGB(0x10, 0x19, 0x2E)
+#define C_BG2     UI_RGB(0x1B, 0x27, 0x40)
+#define C_PANEL   UI_RGB(0x24, 0x31, 0x49)
+#define C_ROW     UI_RGB(0x33, 0x47, 0x66)
+#define C_ROW_SEL UI_RGB(0x45, 0x60, 0x82)
+#define C_ACCENT  UI_RGB(0x9C, 0xBD, 0xF2)
+#else
 /* theme */
 #define C_BG      UI_RGB(0x0E, 0x11, 0x17)
 #define C_BG2     UI_RGB(0x16, 0x1A, 0x23)
@@ -14,6 +23,7 @@
 #define C_ROW     UI_RGB(0x20, 0x26, 0x31)
 #define C_ROW_SEL UI_RGB(0x2A, 0x33, 0x45)
 #define C_ACCENT  UI_RGB(0x4E, 0x8D, 0xFF)
+#endif
 #define C_ACCENT2 UI_RGB(0x8F, 0x6B, 0xFF)
 #define C_TEXT    UI_RGB(0xEC, 0xEF, 0xF4)
 #define C_DIM     UI_RGB(0x8B, 0x94, 0xA7)
@@ -261,9 +271,19 @@ static void icon_folder(int x, int y, uint16_t c)
 
 static void icon_cart(int x, int y, uint16_t c)
 {
+#ifdef CP_ENABLED
+   (void)c;
+   ui_circle(x+8,y+7,7,C_BG);
+   ui_circle(x+8,y+7,6,C_TEXT);
+   ui_circle(x+8,y+5,4,UI_RGB(0xDE,0x59,0x64));
+   ui_fill(x+2,y+6,13,2,C_BG);
+   ui_circle(x+8,y+7,3,C_BG);
+   ui_circle(x+8,y+7,2,C_TEXT);
+#else
    ui_rrect(x + 1, y, 14, 15, 2, c);
    ui_fill(x + 4, y + 3, 8, 5, C_BG);
    ui_fill(x + 3, y + 11, 10, 1, C_BG);
+#endif
 }
 
 const char *scr_browser_notice;
@@ -274,11 +294,17 @@ void scr_browser(const char *path, const char *const *names, const unsigned char
    int i;
    ui_clear(C_BG);
    ui_vgradient(0, 0, UI_W, 36, C_BG2, C_BG);
+#ifdef CP_ENABLED
+   ui_rrect(5,3,310,32,5,C_ROW);
+   ui_text(&ui_font_title, 11, 3, ud_tr("Select ROM"), C_TEXT, UI_W - 22);
+   ui_text(&ui_font_small, 11, 23, path, C_TEXT, UI_W - 22);
+#else
    ui_text(&ui_font_title, 10, 3, "gpSP 3D", C_TEXT, 0);
    ui_rrect(92, 8, 30, 15, 7, C_ACCENT2);
    ui_text_center(&ui_font_small, 107, 9, "3D", C_TEXT);
    ui_text_right(&ui_font_small, UI_W - 10, 10, "v" GPSP3D_VERSION "  by bheppe", C_DIM);
    ui_text(&ui_font_small, 10, 24, path, C_FAINT, UI_W - 20);
+#endif
 
    if (!n)
       ui_text_center(&ui_font_body, UI_W / 2, 110, "No GBA games in this folder", C_DIM);

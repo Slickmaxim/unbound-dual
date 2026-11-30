@@ -136,7 +136,18 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
 #endif
   supported=true;S->dirty=true;
   assert(companion_update(1));assert(S->snap.partyCount==1);assert(S->snap.party[0].species==496);assert(S->snap.party[0].level==11);assert(S->snap.party[0].hp==34);
-  companion_draw(output);if(!f)image(argv[2],"party");assert(!companion_update(2));
+  assert(companion_dashboard_open());
+  companion_dashboard_battery(5);
+  companion_draw(output);if(!f)image(argv[2],"dashboard");
+  for(int i=0;i<S->ui.hitCount;++i) {
+   struct pd_hit hit=S->ui.hits[i];
+   assert(hit.y<163 || hit.y>=201 || hit.x+hit.w<=215);
+  }
+  tap_id(CP_HIT_DEX);assert(S->ui.tab==PD_TAB_DEX);companion_draw(output);
+  tap_id(CP_HIT_HOME);assert(companion_dashboard_open());companion_draw(output);
+  tap_id(CP_HIT_MAP);assert(S->ui.tab==PD_TAB_MAP);companion_draw(output);
+  tap_id(CP_HIT_HOME);assert(companion_dashboard_open());companion_draw(output);
+  assert(!companion_update(2));
   // Regression: a running VBlank counter and unrelated save data must
   // not redraw the party, but changes to HP/moves must remain visible.
   struct pd_snapshot changed=S->snap;

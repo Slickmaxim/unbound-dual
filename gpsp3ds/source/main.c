@@ -209,6 +209,7 @@ static int opt_intro;         /* 1: start games with the GBA intro (needs the us
 #define BOTTOM_CHOICES 4
 #define SCALING_CHOICES 4
 static int opt_cp_dark, opt_cp_smooth;
+static bool cp_battery_ready;
 static char opt_cp_rom[512];
 static bool cp_selecting_rom;
 #else
@@ -3338,7 +3339,7 @@ static void menu_build(int tab)
          else
             snprintf(about, sizeof(about), FRONTEND_NAME
 #ifdef CP_ENABLED
-                     " v" UPDATE_VERSION " Battle Cube preview"
+                     " v" UPDATE_VERSION " Dashboard preview"
 #else
                      " " GPSP3D_VERSION
 #endif
@@ -4251,6 +4252,13 @@ static void run_game(void)
 #ifdef CP_ENABLED
       if (opt_bottom == 3 && !guide_shown) {
          u64 begin = svcGetSystemTick();
+         static u64 next_battery;
+         if (cp_battery_ready && companion_dashboard_open() && begin >= next_battery) {
+            u8 level;
+            next_battery = begin + 5ULL * SYSCLOCK_ARM11;
+            if (R_SUCCEEDED(PTMU_GetBatteryLevel(&level)) && level <= 5)
+               companion_dashboard_battery(level);
+         }
          uint64_t begin_us=begin/(SYSCLOCK_ARM11/1000000ULL);
          bool bag_open=companion_bag_open();
          bool bag_due=cp_bag_refresh_due(&cp_bag,bag_open,begin_us);
@@ -4537,6 +4545,7 @@ int main(int argc, char **argv)
    if (hidKeysHeld() & KEY_L)
       opt_gpu = 0;
    companion_item_bind(&item_guest);
+   cp_battery_ready = R_SUCCEEDED(ptmuInit());
 #endif
    if (opt_update)
       update_check_start(UPDATE_VERSION);
@@ -4660,6 +4669,10 @@ int main(int argc, char **argv)
       }
       gpu_ok = false;
    }
+#ifdef CP_ENABLED
+   if (cp_battery_ready)
+      ptmuExit();
+#endif
    aptUnhook(&cookie);
    gpu_guard_set("closing: stopping audio");
    if (audio_ok)

@@ -481,5 +481,13 @@
   "slot %d": "ячейка %d",
   "Battle item selection stopped.": "Выбор предмета в бою остановлен.",
   "Choose an item when battle commands are open.": "Выберите предмет, когда появится меню команд боя.",
-  "Poké Balls can only be used in wild battles.": "Покеболы можно использовать только против диких покемонов."
+  "Poké Balls can only be used in wild battles.": "Покеболы можно использовать только против диких покемонов.",
+  "HOME": "ДОМОЙ",
+  "POKéDEX": "ПОКЕДЕКС",
+  "SETTINGS": "НАСТРОЙКИ",
+  "PREV": "НАЗАД",
+  "NEXT": "ДАЛЕЕ",
+  "Map unavailable": "Карта недоступна",
+  "Pokédex unavailable": "Покедекс недоступен",
+  "Select ROM": "Выбор ROM"
 }

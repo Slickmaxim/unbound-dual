@@ -114,6 +114,10 @@ int main(int argc,char**argv){
  ud_language_set(0);pd_text_fit_raw(&ca,0,0,100,"CUBE",0xffffff,PD_NO_SHADOW);ud_language_set(1);pd_text_fit_raw(&cb,0,0,100,"CUBE",0xffffff,PD_NO_SHADOW);assert(!memcmp(a,b,sizeof(a)));
  assert(companion_update(1));assert(S->snap.partyCount==1&&S->snap.party[0].species==496&&S->snap.party[0].hp==34);
  companion_options(true,false);
+ companion_dashboard_battery(5);
+ ud_language_set(english_za ? UD_ENGLISH : UD_SPANISH);
+ companion_draw(frame);screenshot(argv[3],"dashboard");
+ S->ui.tab=PD_TAB_PARTY;
  ud_language_set(0);S->dirty=true;companion_draw(english_frame);
  ud_language_set(1);S->dirty=true;
  companion_draw(frame);assert(memcmp(english_frame,frame,sizeof(frame)));screenshot(argv[3],"spanish-party");

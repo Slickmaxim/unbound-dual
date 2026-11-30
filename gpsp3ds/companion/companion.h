@@ -24,6 +24,8 @@ bool companion_draw_bag_scroll(uint16_t *rgb565,int rect[4]);
 bool companion_touch(int phase,int x,int y);
 void companion_invalidate(void);
 bool companion_bag_open(void);
+bool companion_dashboard_open(void);
+void companion_dashboard_battery(int level);
 unsigned companion_interval_ms(void);
 void companion_feedback(unsigned elapsed_us);
 size_t companion_memory(void);
