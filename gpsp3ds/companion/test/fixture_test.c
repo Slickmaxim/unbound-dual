@@ -96,11 +96,64 @@ static bool item_guest_call(uint32_t address,const uint32_t args[4],uint32_t*res
  return true;
 }
 static void guest_finish(bool commit){guest_committed=commit;}
+static const struct pd_hit* find_hit(int id)
+{
+    for (int i=0; i<S->ui.hitCount; ++i)
+        if (S->ui.hits[i].id==id) return &S->ui.hits[i];
+    return NULL;
+}
+
+static void check_cube_action_layout(void)
+{
+    const uint16_t ink=((0xf1f5ffu>>19)<<11)|(((0xf1f5ffu>>10)&63)<<5)|((0xf1f5ffu>>3)&31);
+    enum ud_language original=ud_language_get();
+    companion_options(true,false);
+    for (int language=UD_ENGLISH; language<UD_LANGUAGE_COUNT; ++language) {
+        ud_language_set(language);
+        companion_draw(output);
+        const struct pd_hit* use=find_hit(HIT_BAG_USE);
+        assert(use && use->h==28 && use->w>=58);
+        int first=use->h,last=-1;
+        for (int y=0; y<use->h; ++y) {
+            for (int x=3; x<use->w-3; ++x) {
+                if (output[(use->y+y)*320+use->x+x]!=ink) continue;
+                if (y<first) first=y;
+                last=y;
+            }
+        }
+        assert(last>=first && abs(first-(use->h-1-last))<=1);
+    }
+    ud_language_set(original);
+    S->item_notice="Item used.";
+    companion_draw(output);
+    const struct pd_hit* use=find_hit(HIT_BAG_USE);
+    assert(use && use->y+use->h<=211);
+    companion_touch(0,use->x+use->w/2,use->y+use->h/2);
+    companion_touch(2,5,215);
+    assert(!S->ui.itemPicking);
+    S->item_notice=NULL;
+    companion_draw(output);
+    tap_id(HIT_BAG_USE);
+    assert(S->ui.itemPicking);
+    S->ui.itemMoveSlot=0;
+    S->ui.itemSlots[0].moves[0]=true;
+    companion_draw(output);
+    assert(!find_hit(HIT_ITEM_SLOT) && find_hit(HIT_ITEM_MOVE) && find_hit(HIT_ITEM_CANCEL));
+    tap_id(HIT_ITEM_CANCEL);
+    assert(S->ui.itemPicking && S->ui.itemMoveSlot<0);
+    companion_draw(output);
+    tap_id(HIT_ITEM_CANCEL);
+    companion_options(false,false);
+    puts("Cube: Use ink centered in three languages; feedback and PP modal preserve touch targets");
+}
+
 static void check_bag_item_touch(void){
  const struct companion_guest fake={guest_ready,guest_ready,item_guest_call,guest_finish};
  companion_item_bind(&fake);
  S->game.romRead=item_fixture_rom;S->item_profile=true;
  S->ui.bagSelected=0;companion_draw(output);
+ check_cube_action_layout();
+ companion_draw(output);
  tap_id(HIT_BAG_USE);assert(S->ui.itemPicking);
  companion_draw(output);tap_id(HIT_ITEM_CANCEL);
  assert(!S->ui.itemPicking&&!S->item_request.frames);

@@ -251,3 +251,5 @@ Sonic Advance 1 and 2, Ace Combat Advance, Asterix, Downhill Jam, Pokémon Emera
 
 - Centered Cube labels, item columns, and descriptions for all ROM languages. Cube uses a Back button in its header and the inventory fills the space below. The clock now shares the dashboard tile styling.
 - Vertically centered Cube pockets using the visible glyph bounds, including accented and Cyrillic labels.
+
+- Cube and dashboard UI audit: centered action labels by glyph bounds, centered and enlarged Use, reserved a feedback footer, and made the PP move picker modal with a visible Cancel button. Taps released outside their original control now cancel.

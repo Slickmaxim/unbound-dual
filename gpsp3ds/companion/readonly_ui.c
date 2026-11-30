@@ -24,7 +24,7 @@ const char *cp_cube_label(const struct pd_game *game)
     if (game->language == 'R') return "КУБ";
     return "CUBE";
 }
-void cp_ui_draw(struct pd_ui *ui,struct pd_canvas*c,const struct pd_game*g,const struct pd_snapshot*s){
+void cp_ui_draw(struct pd_ui *ui,struct pd_canvas*c,const struct pd_game*g,const struct pd_snapshot*s,const char *notice){
     ui_game=g;ui->drawn=s;ui->drawnGame=g;ui->hitCount=0;
     if(ui->tab==PD_TAB_DASHBOARD){
         cp_dashboard_draw(ui,c,g,s);
@@ -32,7 +32,14 @@ void cp_ui_draw(struct pd_ui *ui,struct pd_canvas*c,const struct pd_game*g,const
     }
     if(ui->tab==PD_TAB_BAG){
         struct pd_host_info host={.itemCanUse=cp_item_available};
-        cp_cube_draw(ui,c,g,s,&host);
+        struct pd_canvas cube=*c;
+        if (notice && !ui->itemPicking) cube.h=cube.cy1=211;
+        cp_cube_draw(ui,&cube,g,s,&host);
+        if (cube.h!=c->h) {
+            pd_fill(c,0,211,c->w,c->h-211,0x10192e);
+            pd_round_rect(c,4,215,312,21,4,0x202d45);
+            pd_text_fit_center(c,8,pd_text_ink_y(215,21,notice),304,notice,0xffffff,PD_NO_SHADOW);
+        }
         return;
     }
     pd_backdrop(c);
@@ -79,8 +86,11 @@ tab_action:
     ui->action=PD_ACTION_NONE; // No host mutation API exists.
 }
 bool cp_ui_touch(struct pd_ui*ui,int phase,int x,int y){
+    int id=-1;bool scroll=false;
+    for(int i=ui->hitCount-1;i>=0;--i){const struct pd_hit*h=&ui->hits[i];if(x>=h->x&&x<h->x+h->w&&y>=h->y&&y<h->y+h->h){id=h->id;scroll=h->scroll;break;}}
     if(phase==2){if(!ui->touching)return false;ui->touching=false;
-        int id=ui->pressedId;ui->pressedId=-1;
+        if(id!=ui->pressedId) id=-1;
+        ui->pressedId=-1;
         if(ui->barDragging){ui->barDragging=false;ui->dragging=false;return false;}
         if(!ui->dragging&&id==CP_HIT_MENU)return true;
         if(ui->dragging && ui->touchScroll && ui->tab==PD_TAB_DEX && !ui->dexOpen) {
@@ -89,8 +99,6 @@ bool cp_ui_touch(struct pd_ui*ui,int phase,int x,int y){
             else if(movement<-20) cp_dex_touch(ui,HIT_DEX_NEXT);
         }
         if(!ui->dragging)activate(ui,id);ui->dragging=false;return false;}
-    int id=-1;bool scroll=false;
-    for(int i=ui->hitCount-1;i>=0;--i){const struct pd_hit*h=&ui->hits[i];if(x>=h->x&&x<h->x+h->w&&y>=h->y&&y<h->y+h->h){id=h->id;scroll=h->scroll;break;}}
     if(!ui->touching){ui->touching=true;ui->dragging=false;ui->touchScroll=scroll;ui->touchX0=x;ui->touchY0=ui->touchLastY=y;ui->pressedId=id;ui->barDragging=id==HIT_SCROLL_BAR;}
     else{
         int *scroll_target=ui->overlay==PD_OVERLAY_PLACES?&ui->placesScroll:ui->tab==PD_TAB_BAG?&ui->bagScroll:NULL;

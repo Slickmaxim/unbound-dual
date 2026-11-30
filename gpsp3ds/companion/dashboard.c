@@ -44,11 +44,11 @@ static void button(struct pd_ui *ui, struct pd_canvas *c, int x, int y, int w, i
         left += icon->w + 5;
     }
     int width = x+w-left-4;
-    int text_width = pd_text_width(label);
+    int text_width = pd_text_width(label), text_y=pd_text_ink_y(y,h,label);
     if (text_width > width)
-        pd_text_narrow(c,left,pd_text_y(y,h),label,INK,1,width,text_width);
+        pd_text_narrow(c,left,text_y,label,INK,1,width,text_width);
     else
-        pd_text(c,left,pd_text_y(y,h),label,INK,BACKGROUND);
+        pd_text(c,left,text_y,label,INK,BACKGROUND);
     ui_add_hit(ui, x, y, w, h, id);
 }
 
@@ -86,7 +86,7 @@ static void map_preview(struct pd_ui *ui, struct pd_canvas *c, const struct pd_g
     ui_add_hit(ui, x, y, w, h, CP_HIT_MAP);
     const struct pd_map_art *art = pd_map_art(g);
     if (!art || !art->pages || art->w <= 0 || art->h <= 0) {
-        pd_text(c, x+9, y+49, "Map unavailable", INK, PD_NO_SHADOW);
+        pd_text_fit_center(c,x+6,pd_text_ink_y(y,h,"Map unavailable"),w-12,"Map unavailable",INK,PD_NO_SHADOW);
         return;
     }
     int page = 0, tx = 0, ty = 0;
@@ -170,7 +170,7 @@ static void dashboard_clock(const struct pd_ui *ui, struct pd_canvas *c)
     int left=221+(94-PD_ICON_CLOCK.w-gap-pd_text_width(time))/2;
     tile_face(c,221,163,94,31,false);
     ui_mono(c,&PD_ICON_CLOCK,left,163+(31-PD_ICON_CLOCK.h)/2,1,INK);
-    pd_text(c,left+PD_ICON_CLOCK.w+gap,pd_text_y(163,31),time,INK,BACKGROUND);
+    pd_text(c,left+PD_ICON_CLOCK.w+gap,pd_text_ink_y(163,31,time),time,INK,BACKGROUND);
 }
 
 void cp_dashboard_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
@@ -211,7 +211,7 @@ void cp_cube_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g
         panel(c,4,4,312,25,0x233450);
         button(ui,c,6,5,88,23,"BACK",NULL,&PD_ICON_ARROW_BACK,CP_HIT_HOME);
         ui_art(c,&PD_TAB_ART[3],291,8,1);
-        pd_text_fit_center(c,99,pd_text_y(4,25),122,cp_cube_label(g),INK,PD_NO_SHADOW);
+        pd_text_fit_center(c,99,pd_text_ink_y(4,25,cp_cube_label(g)),122,cp_cube_label(g),INK,PD_NO_SHADOW);
     }
     ui_bag_tab(ui,c,g,s,host,34);
 }
@@ -235,9 +235,9 @@ void cp_dex_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
         pd_text(c,13,45,"Pokédex unavailable",MUTED,PD_NO_SHADOW);
         return;
     }
+    struct pd_dex_entry entry;
+    if (ui->dexOpen > 0 && !pd_dex_entry(g, ui->dexOpen, &entry)) ui->dexOpen=0;
     if (ui->dexOpen > 0) {
-        struct pd_dex_entry entry;
-        if (!pd_dex_entry(g, ui->dexOpen, &entry)) return;
         char name[55], title[78];
         snprintf(title,sizeof(title),"#%03d  %s",entry.national,
                  pd_species_name(g,entry.species,name,sizeof(name)));

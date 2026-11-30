@@ -20,7 +20,7 @@
 #include <stdio.h>
 #include "../source/ui.h"
 void cp_ui_init(struct pd_ui*,struct pd_settings*);
-void cp_ui_draw(struct pd_ui*,struct pd_canvas*,const struct pd_game*,const struct pd_snapshot*);
+void cp_ui_draw(struct pd_ui*,struct pd_canvas*,const struct pd_game*,const struct pd_snapshot*,const char*);
 bool cp_ui_touch(struct pd_ui*,int,int,int);
 void cp_map_reset(void);
 bool cp_bag_draw_list(struct pd_ui*,struct pd_canvas*,int rect[4]);
@@ -522,11 +522,8 @@ void companion_draw(uint16_t*out){
 #ifdef COMPANION_NATIVE
     native_draw();if(out!=ui_canvas)memcpy(out,ui_canvas,sizeof(ui_canvas));
 #else
-    struct pd_canvas c;pd_canvas_init(&c,320,240,S->pixels);cp_ui_draw(&S->ui,&c,&S->game,&S->snap);
-    if(S->item_notice&&S->ui.tab==PD_TAB_BAG){
-        pd_round_rect(&c,4,215,312,21,4,0x202d45);
-        pd_text_fit_center(&c,8,pd_text_y(215,21),304,S->item_notice,0xffffff,PD_NO_SHADOW);
-    }
+    struct pd_canvas c;pd_canvas_init(&c,320,240,S->pixels);
+    cp_ui_draw(&S->ui,&c,&S->game,&S->snap,S->item_notice);
     for(int i=0;i<320*240;++i){uint32_t v=S->pixels[i];out[i]=((v>>19)<<11)|(((v>>10)&63)<<5)|((v>>3)&31);}
 #endif
     S->dirty=S->bag_list_only=false;

@@ -290,13 +290,22 @@ bool cp_bag_draw_list(struct pd_ui* ui, struct pd_canvas* c, int rect[4]) {
     return true;
 }
 
+static void cube_action_button(struct pd_ui* ui, struct pd_canvas* c, const struct pd_bag_palette* p,
+                               int x, int y, int w, int h, const char* label, int id) {
+    uint32_t fill = pd_mix(p->descFill,p->cursor,ui->pressedId==id ? 90 : 45);
+    pd_round_rect(c,x,y,w,h,4,p->cursor);
+    pd_round_rect(c,x+1,y+1,w-2,h-2,3,fill);
+    pd_text_fit_center(c,x+3,pd_text_ink_y(y,h,label),w-6,label,p->descText,PD_NO_SHADOW);
+    ui_add_hit(ui,x,y,w,h,id);
+}
+
 // The picked item's description, a window along the bottom (ItemsScreen's), USE / GIVE at its right where they work.
 static void description(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_bag_palette* p,
                         const struct pd_host_info* host, int id, int y) {
     int x = MARGIN, w = c->w - 2 * MARGIN, h = c->h - y - MARGIN;
     int f = pd_layered_box(c, x, y, w, h, 3, p->desc, p->descLayers, p->descFill);
     bool use = host && host->itemCanUse && host->itemCanUse(id), give = host && host->itemCanGive && host->itemCanGive(id);
-    int bw = 44;
+    int bw = ui->bagPalette ? 58 : 44;
     if (use && pd_text_width("USE") + 8 > bw) bw = pd_text_width("USE") + 8;
     if (give && pd_text_width("GIVE") + 8 > bw) bw = pd_text_width("GIVE") + 8;
     int room = use || give ? bw + 6 : 0;
@@ -315,14 +324,17 @@ static void description(struct pd_ui* ui, struct pd_canvas* c, const struct pd_g
         pd_text_wrap(c,tx,y+f+1,tw,16,lines,text,p->descText,p->descTextShadow);
     int bh = (h - 2 * f - 2) / 2, by = y + f + 1, bx = x + w - f - bw - 2;
     if (use && ui->bagPalette) {
-        int h = bh+3;
-        uint32_t fill = pd_mix(p->descFill,p->cursor,ui->pressedId==HIT_BAG_USE ? 90 : 45);
-        pd_round_rect(c,bx,by,bw,h,4,p->cursor);
-        pd_round_rect(c,bx+1,by+1,bw-2,h-2,3,fill);
-        pd_text(c,bx+(bw-pd_text_width("USE"))/2,pd_text_y(by,h),"USE",p->descText,PD_NO_SHADOW);
-        ui_add_hit(ui,bx,by,bw,h,HIT_BAG_USE);
+        int button_h = give ? bh : 28;
+        int button_y = give ? by : y + (h - button_h) / 2;
+        cube_action_button(ui,c,p,bx,button_y,bw,button_h,"USE",HIT_BAG_USE);
     } else if (use) ui_button(ui, c, bx, by, bw, bh, "USE", HIT_BAG_USE);
-    if (give) ui_button(ui, c, bx, use ? by + bh + 2 : by, bw, bh, "GIVE", HIT_BAG_GIVE);
+    if (give) {
+        int give_y = use ? by + bh + 2 : by;
+        if (ui->bagPalette)
+            cube_action_button(ui,c,p,bx,give_y,bw,use ? bh : 28,"GIVE",HIT_BAG_GIVE);
+        else
+            ui_button(ui,c,bx,give_y,bw,bh,"GIVE",HIT_BAG_GIVE);
+    }
 }
 
 // Who it goes to: the party's slots, dimmed where it can't (ItemPartyPicker), over the question and CANCEL.
@@ -336,24 +348,35 @@ static void item_picker(struct pd_ui* ui, struct pd_canvas* c, const struct pd_g
     char text[160];
     snprintf(text, sizeof(text), ud_tr(ui->itemGive ? "Give %s to which POKéMON?" : "Use %s on which POKéMON?"), pd_item_name(g, ui->itemId));
     int f = pd_title_box(c, x, y, w, barH, PD_TITLE_FILL);
-    pd_text_fit_center(c,x+f+5,pd_text_y(y,barH),w-84,text,PD_TITLE_TEXT,PD_TITLE_SHADOW);
-    ui_button(ui, c, x + w - 68, y + 3, 62, barH - 6, "CANCEL", HIT_ITEM_CANCEL);
-    if (ui->itemMoveSlot < 0) return;
-    // A one-move PP item: which move, a list over the rest.
-    pd_dim(c, 0xA0);
+    int cancel_w=pd_text_width("CANCEL")+12;
+    if (cancel_w<62) cancel_w=62;
+    int cancel_x=x+w-6-cancel_w;
+    pd_text_fit_center(c,x+f+5,pd_text_ink_y(y,barH,text),cancel_x-x-f-10,text,PD_TITLE_TEXT,PD_TITLE_SHADOW);
+    // A one-move PP item opens a modal over the party picker.
+    bool move_picker=ui->itemMoveSlot>=0;
+    if (move_picker) {
+        pd_dim(c,0xA0);
+        ui->hitCount=0;
+    }
+    if (ui->bagPalette)
+        cube_action_button(ui,c,ui->bagPalette,cancel_x,y+3,cancel_w,barH-6,"CANCEL",HIT_ITEM_CANCEL);
+    else
+        ui_button(ui,c,cancel_x,y+3,cancel_w,barH-6,"CANCEL",HIT_ITEM_CANCEL);
+    if (!move_picker) return;
     const struct pd_mon* m = &s->party[ui->itemMoveSlot];
-    int ly = 40, rowH = 26, lh = 4 * rowH + 8;
+    int ly = 40, rowH = 26, lh = PD_NUM_MOVES * rowH + 12;
     int lf = pd_list_box(c, x + 30, ly, w - 60, lh);
     for (int i = 0; i < PD_NUM_MOVES; i++) {
         int ry = ly + lf + 2 + i * rowH;
-        char buf[40];
         if (!m->moves[i]) continue;
-        bool ok = ui->itemSlots[ui->itemMoveSlot].moves[i];
-        pd_text(c, x + 40, pd_text_y(ry, rowH), pd_move_name(g, m->moves[i], buf, sizeof(buf)), ok ? PD_LABEL : PD_MUTED,
-                ok ? PD_LABEL_SHADOW : PD_MUTED_SHADOW);
-        snprintf(buf, sizeof(buf), "PP %d", m->pp[i]);
-        pd_text_right(c, x + w - 40, pd_text_y(ry, rowH), buf, PD_VALUE, PD_VALUE_SHADOW);
-        if (ok) ui_add_hit(ui, x + 30, ry, w - 60, rowH, HIT_ITEM_MOVE + i);
+        char buf[40], pp[16];
+        const char* name=pd_move_name(g,m->moves[i],buf,sizeof(buf));
+        snprintf(pp,sizeof(pp),"PP %d",m->pp[i]);
+        bool ok=ui->itemSlots[ui->itemMoveSlot].moves[i];
+        pd_text_fit_raw(c,x+40,pd_text_ink_y(ry,rowH,name),w-88-pd_text_width(pp),name,
+                        ok ? PD_LABEL : PD_MUTED,ok ? PD_LABEL_SHADOW : PD_MUTED_SHADOW);
+        pd_text_right(c,x+w-40,pd_text_ink_y(ry,rowH,pp),pp,PD_VALUE,PD_VALUE_SHADOW);
+        if (ok) ui_add_hit(ui,x+30,ry,w-60,rowH,HIT_ITEM_MOVE+i);
     }
 }
 
@@ -457,7 +480,7 @@ void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
         char hint[16];
         snprintf(hint, sizeof hint, "SEL %s", sortLabel);
         if (ui->shoulderTabs && pd_text_width(hint) <= sw - 8) sortLabel = hint;
-        pd_text_fit_center(c,MARGIN+4,pd_text_y(sy,22),sw-8,sortLabel,p->descText,p->descTextShadow);
+        pd_text_fit_center(c,MARGIN+4,pd_text_ink_y(sy,22,sortLabel),sw-8,sortLabel,p->descText,p->descTextShadow);
         ui_add_hit(ui, MARGIN, sy, sw, 22, HIT_BAG_SORT);
     }
     if (details) {
