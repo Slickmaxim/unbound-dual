@@ -31,6 +31,10 @@ static void button(struct pd_ui *ui, struct pd_canvas *c, int x, int y, int w, i
 {
     tile_face(c,x,y,w,h,ui->pressedId == id);
     int left = x + 6;
+    if (id == CP_HIT_HOME) {
+        int group = pd_text_width(label) + (icon ? icon->w+5 : 0);
+        if (group < w-12) left=x+(w-group)/2;
+    }
     if (art) {
         ui_art(c, art, left, y+(h-art->h)/2, 1);
         left += art->w + 5;

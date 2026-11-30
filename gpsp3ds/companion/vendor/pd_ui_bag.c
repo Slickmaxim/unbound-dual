@@ -173,9 +173,13 @@ static void tabs(struct pd_ui* ui, struct pd_canvas* c, const struct pd_bag_pale
         // on every tab: the line never touches the letters (a tab's inside is only 16-20 rows).
         int capTop = y + f + (tab_h - 2 * f - 13 + 1) / 2;
         int tx = x + f + 5, ty = capTop - 4;
-        if (compact)
-            pd_text_fit_center(c,x+8,pd_text_y(y,tab_h),w-16,name,p->tabText,p->tabTextShadow);
-        else
+        if (compact) {
+            int available=w-16, width=pd_text_width(name), mid=pd_text_y(y,tab_h);
+            if (width>available)
+                pd_text_narrow(c,x+8,mid,name,p->tabText,1,available,width);
+            else
+                pd_text(c,x+(w-width)/2,mid,name,p->tabText,p->tabTextShadow);
+        } else
             pd_text_fit(c, tx, ty, w - 2 * f - 8, name, p->tabText, p->tabTextShadow);
         // The app's tab-wide underline, a row clear of the letters' shadow.
         if (open && compact) pd_fill(c, x+f+1, y+4, 2, tab_h-8, p->cursor);
