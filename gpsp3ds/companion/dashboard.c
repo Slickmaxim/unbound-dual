@@ -20,12 +20,16 @@ static void panel(struct pd_canvas *c, int x, int y, int w, int h, uint32_t fill
     pd_round_rect(c, x+1, y+1, w-2, h-2, 5, fill);
 }
 
+static void tile_face(struct pd_canvas *c, int x, int y, int w, int h, bool down)
+{
+    pd_round_rect(c, x, y, w, h, 6, down ? INK : EDGE);
+    pd_two_tone(c, x+1, y+1, w-2, h-2, 5, down ? 0x495f86 : BUTTON, BUTTON_LOW, 1);
+}
+
 static void button(struct pd_ui *ui, struct pd_canvas *c, int x, int y, int w, int h,
                    const char *label, const struct pd_art *art, const struct pd_mono *icon, int id)
 {
-    bool down = ui->pressedId == id;
-    pd_round_rect(c, x, y, w, h, 6, down ? INK : EDGE);
-    pd_two_tone(c, x+1, y+1, w-2, h-2, 5, down ? 0x495f86 : BUTTON, BUTTON_LOW, 1);
+    tile_face(c,x,y,w,h,ui->pressedId == id);
     int left = x + 6;
     if (art) {
         ui_art(c, art, left, y+(h-art->h)/2, 1);
@@ -158,9 +162,11 @@ static void dashboard_clock(const struct pd_ui *ui, struct pd_canvas *c)
         time[3] = '0' + minute/10;
         time[4] = '0' + minute%10;
     }
-    panel(c,221,163,94,31,0x1b2944);
-    ui_mono(c,&PD_ICON_CLOCK,230,163+(31-PD_ICON_CLOCK.h)/2,1,0xa7cef9);
-    pd_text(c,251,pd_text_y(163,31),time,INK,BACKGROUND);
+    const int gap=7;
+    int left=221+(94-PD_ICON_CLOCK.w-gap-pd_text_width(time))/2;
+    tile_face(c,221,163,94,31,false);
+    ui_mono(c,&PD_ICON_CLOCK,left,163+(31-PD_ICON_CLOCK.h)/2,1,INK);
+    pd_text(c,left+PD_ICON_CLOCK.w+gap,pd_text_y(163,31),time,INK,BACKGROUND);
 }
 
 void cp_dashboard_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
@@ -198,11 +204,12 @@ void cp_cube_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g
     ui->bagPalette = pd_dark ? &dark : &light;
     pd_fill(c,0,0,c->w,c->h,BACKGROUND);
     if (!ui->itemPicking) {
-        panel(c,4,4,312,22,0x233450);
-        ui_art(c,&PD_TAB_ART[3],10,7,1);
-        pd_text(c,31,pd_text_y(4,22),cp_cube_label(g),INK,PD_NO_SHADOW);
+        panel(c,4,4,312,25,0x233450);
+        button(ui,c,6,5,88,23,"BACK",NULL,&PD_ICON_ARROW_BACK,CP_HIT_HOME);
+        ui_art(c,&PD_TAB_ART[3],291,8,1);
+        pd_text_fit_center(c,99,pd_text_y(4,25),122,cp_cube_label(g),INK,PD_NO_SHADOW);
     }
-    ui_bag_tab(ui,c,g,s,host,30);
+    ui_bag_tab(ui,c,g,s,host,34);
 }
 
 void cp_dashboard_nav(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g)

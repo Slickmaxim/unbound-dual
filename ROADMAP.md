@@ -248,3 +248,5 @@ Sonic Advance 1 and 2, Ace Combat Advance, Asterix, Downhill Jam, Pokémon Emera
 - The Pokédex uses ROM entries and the player's seen/caught save flags. The dashboard has five shortcuts and leaves the concept's tracker position empty.
 
 - The former tracker space displays the 3DS system clock in 24-hour format. The Cube has a matching header, light/dark palettes, and more distinct item selection and Use controls. The scroll-only redraw still updates the existing list rectangle.
+
+- Centered Cube labels, item columns, and descriptions for all ROM languages. Cube uses a Back button in its header and the inventory fills the space below. The clock now shares the dashboard tile styling.

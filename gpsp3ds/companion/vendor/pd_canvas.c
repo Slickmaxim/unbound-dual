@@ -335,9 +335,10 @@ int pd_text_width(const char* s) {
 static int text_width_raw(const char* s) {
     int w=0;while(*s)w+=pd_font_glyph(next_codepoint(&s))->advance;return w;
 }
-int pd_text_fit_raw(struct pd_canvas* c,int x,int y,int max_w,const char* s,uint32_t color,uint32_t shadow) {
+static int text_fit_raw(struct pd_canvas* c,int x,int y,int max_w,const char* s,uint32_t color,uint32_t shadow,bool centered) {
     char buf[128];
-    if(text_width_raw(s)>max_w) {
+    int width=text_width_raw(s);
+    if(width>max_w) {
         int ell=text_width_raw("..."),w=0;size_t n=0;const char*p=s;
         while(*p) {
             int adv=pd_font_glyph(next_codepoint(&p))->advance;
@@ -345,10 +346,22 @@ int pd_text_fit_raw(struct pd_canvas* c,int x,int y,int max_w,const char* s,uint
             w+=adv;n=(size_t)(p-s);
         }
         memcpy(buf,s,n);memcpy(buf+n,"...",4);s=buf;
+        width=w+ell;
     }
+    if(centered && width<max_w) x+=(max_w-width)/2;
     if(shadow!=PD_NO_SHADOW)draw_run(c,x,y,s,shadow,true);
     return draw_run(c,x,y,s,color,false);
 }
+int pd_text_fit_raw(struct pd_canvas* c,int x,int y,int max_w,const char* s,uint32_t color,uint32_t shadow) {
+    return text_fit_raw(c,x,y,max_w,s,color,shadow,false);
+}
+int pd_text_fit_center_raw(struct pd_canvas* c,int x,int y,int max_w,const char* s,uint32_t color,uint32_t shadow) {
+    return text_fit_raw(c,x,y,max_w,s,color,shadow,true);
+}
+int pd_text_fit_center(struct pd_canvas* c,int x,int y,int max_w,const char* s,uint32_t color,uint32_t shadow) {
+    return pd_text_fit_center_raw(c,x,y,max_w,ud_tr(s),color,shadow);
+}
+
 int pd_text_fit(struct pd_canvas* c,int x,int y,int max_w,const char* s,uint32_t color,uint32_t shadow) {
     return pd_text_fit_raw(c,x,y,max_w,ud_tr(s),color,shadow);
 }
@@ -357,8 +370,8 @@ void pd_text_right(struct pd_canvas* c, int right, int y, const char* s, uint32_
     pd_text(c, right - pd_text_width(s), y, s, color, shadow);
 }
 
-int pd_text_wrap(struct pd_canvas* c, int x, int y, int max_w, int lineH, int maxLines, const char* s,
-                 uint32_t color, uint32_t shadow) {
+static int text_wrap(struct pd_canvas* c, int x, int y, int max_w, int lineH, int maxLines, const char* s,
+                     uint32_t color, uint32_t shadow, bool centered) {
     s = ud_tr(s);
     char line[160];
     int lines = 0;
@@ -406,7 +419,9 @@ int pd_text_wrap(struct pd_canvas* c, int x, int y, int max_w, int lineH, int ma
             cut = true;
         }
         // No canvas: only counting the lines.
-        if (c && cut) {
+        if (c && centered) {
+            pd_text_fit_center(c, x, y + lines * lineH, max_w, line, color, shadow);
+        } else if (c && cut) {
             pd_text_fit(c, x, y + lines * lineH, max_w, line, color, shadow);
         } else if (c) {
             pd_text(c, x, y + lines * lineH, line, color, shadow);
@@ -414,6 +429,16 @@ int pd_text_wrap(struct pd_canvas* c, int x, int y, int max_w, int lineH, int ma
         lines++;
     }
     return lines;
+}
+
+int pd_text_wrap(struct pd_canvas* c, int x, int y, int max_w, int lineH, int maxLines, const char* s,
+                 uint32_t color, uint32_t shadow) {
+    return text_wrap(c,x,y,max_w,lineH,maxLines,s,color,shadow,false);
+}
+
+int pd_text_wrap_center(struct pd_canvas* c, int x, int y, int max_w, int lineH, int maxLines, const char* s,
+                        uint32_t color, uint32_t shadow) {
+    return text_wrap(c,x,y,max_w,lineH,maxLines,s,color,shadow,true);
 }
 
 void pd_dim(struct pd_canvas* c, int alpha) {

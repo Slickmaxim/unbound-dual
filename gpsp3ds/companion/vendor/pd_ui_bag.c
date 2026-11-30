@@ -173,7 +173,10 @@ static void tabs(struct pd_ui* ui, struct pd_canvas* c, const struct pd_bag_pale
         // on every tab: the line never touches the letters (a tab's inside is only 16-20 rows).
         int capTop = y + f + (tab_h - 2 * f - 13 + 1) / 2;
         int tx = x + f + 5, ty = capTop - 4;
-        pd_text_fit(c, tx, ty, w - 2 * f - 8, name, p->tabText, p->tabTextShadow);
+        if (compact)
+            pd_text_fit_center(c,x+8,pd_text_y(y,tab_h),w-16,name,p->tabText,p->tabTextShadow);
+        else
+            pd_text_fit(c, tx, ty, w - 2 * f - 8, name, p->tabText, p->tabTextShadow);
         // The app's tab-wide underline, a row clear of the letters' shadow.
         if (open && compact) pd_fill(c, x+f+1, y+4, 2, tab_h-8, p->cursor);
         else if (open) pd_fill(c, tx, capTop + 11, x + w - f - 5 - tx, 2, p->cursor);
@@ -205,7 +208,10 @@ static void list_content(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
     ui->barMax = 0;
     ui_add_scroll_hit(ui, ix, iy, iw, ih, HIT_BAG_LIST);
     if (v->count == 0) {
-        pd_text(c, ix + 14, pd_text_y(iy, BAG_ROW), "The Cube is empty.", p->text, p->textShadow);
+        if (ui->bagPalette)
+            pd_text_fit_center(c,ix+6,pd_text_y(iy,BAG_ROW),iw-12,"The Cube is empty.",p->text,p->textShadow);
+        else
+            pd_text(c, ix + 14, pd_text_y(iy, BAG_ROW), "The Cube is empty.", p->text, p->textShadow);
         return;
     }
     int maxScroll = v->count * BAG_ROW - ih;
@@ -238,11 +244,18 @@ static void list_content(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
             snprintf(fallback, sizeof(fallback), ud_tr("ITEM %d"), it->id);
             name = fallback;
         }
-        pd_text_fit_raw(c, ix + 14, pd_text_y(ry, BAG_ROW), iw - 64, name, p->text, p->textShadow);
+        int ty=pd_text_y(ry,BAG_ROW);
+        if (ui->bagPalette)
+            pd_text_fit_center_raw(c,ix+14,ty,iw-64,name,p->text,p->textShadow);
+        else
+            pd_text_fit_raw(c,ix+14,ty,iw-64,name,p->text,p->textShadow);
         if (row->quantity) {
             char qty[12];
             snprintf(qty, sizeof(qty), "× %d", it->quantity);
-            pd_text_right(c, ix + iw - 10, pd_text_y(ry, BAG_ROW), qty, p->text, p->textShadow);
+            if (ui->bagPalette)
+                pd_text_fit_center_raw(c,ix+iw-49,ty,39,qty,p->text,p->textShadow);
+            else
+                pd_text_right(c,ix+iw-10,ty,qty,p->text,p->textShadow);
         }
         if (p->hasDivider) pd_fill(c, ix + 4, ry + BAG_ROW - 1, iw - 8, 1, p->divider);
         // Rows cut off at the window's edge still take a tap on what shows.
@@ -290,7 +303,12 @@ static void description(struct pd_ui* ui, struct pd_canvas* c, const struct pd_g
         tx += PD_ITEM_ICON + 2;
         tw -= PD_ITEM_ICON + 2;
     }
-    pd_text_wrap(c, tx, y + f + 1, tw, 16, (h - 2 * f) / 16, text, p->descText, p->descTextShadow);
+    int lines=(h-2*f)/16;
+    if (ui->bagPalette) {
+        int shown=pd_text_wrap_center(NULL,tx,0,tw,16,lines,text,p->descText,p->descTextShadow);
+        pd_text_wrap_center(c,tx,y+(h-shown*16)/2,tw,16,lines,text,p->descText,p->descTextShadow);
+    } else
+        pd_text_wrap(c,tx,y+f+1,tw,16,lines,text,p->descText,p->descTextShadow);
     int bh = (h - 2 * f - 2) / 2, by = y + f + 1, bx = x + w - f - bw - 2;
     if (use && ui->bagPalette) {
         int h = bh+3;
@@ -314,7 +332,7 @@ static void item_picker(struct pd_ui* ui, struct pd_canvas* c, const struct pd_g
     char text[160];
     snprintf(text, sizeof(text), ud_tr(ui->itemGive ? "Give %s to which POKéMON?" : "Use %s on which POKéMON?"), pd_item_name(g, ui->itemId));
     int f = pd_title_box(c, x, y, w, barH, PD_TITLE_FILL);
-    pd_text_fit(c, x + f + 5, pd_text_y(y, barH), w - 84, text, PD_TITLE_TEXT, PD_TITLE_SHADOW);
+    pd_text_fit_center(c,x+f+5,pd_text_y(y,barH),w-84,text,PD_TITLE_TEXT,PD_TITLE_SHADOW);
     ui_button(ui, c, x + w - 68, y + 3, 62, barH - 6, "CANCEL", HIT_ITEM_CANCEL);
     if (ui->itemMoveSlot < 0) return;
     // A one-move PP item: which move, a list over the rest.
@@ -435,7 +453,7 @@ void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
         char hint[16];
         snprintf(hint, sizeof hint, "SEL %s", sortLabel);
         if (ui->shoulderTabs && pd_text_width(hint) <= sw - 8) sortLabel = hint;
-        pd_text(c, MARGIN + (sw - pd_text_width(sortLabel)) / 2, pd_text_y(sy, 22), sortLabel, p->descText, p->descTextShadow);
+        pd_text_fit_center(c,MARGIN+4,pd_text_y(sy,22),sw-8,sortLabel,p->descText,p->descTextShadow);
         ui_add_hit(ui, MARGIN, sy, sw, 22, HIT_BAG_SORT);
     }
     if (details) {

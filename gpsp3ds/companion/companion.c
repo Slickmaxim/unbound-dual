@@ -524,8 +524,8 @@ void companion_draw(uint16_t*out){
 #else
     struct pd_canvas c;pd_canvas_init(&c,320,240,S->pixels);cp_ui_draw(&S->ui,&c,&S->game,&S->snap);
     if(S->item_notice&&S->ui.tab==PD_TAB_BAG){
-        pd_fill(&c,0,188,320,20,0x202631);
-        pd_text_fit(&c,8,189,304,S->item_notice,0xffffff,PD_NO_SHADOW);
+        pd_round_rect(&c,4,215,312,21,4,0x202d45);
+        pd_text_fit_center(&c,8,pd_text_y(215,21),304,S->item_notice,0xffffff,PD_NO_SHADOW);
     }
     for(int i=0;i<320*240;++i){uint32_t v=S->pixels[i];out[i]=((v>>19)<<11)|(((v>>10)&63)<<5)|((v>>3)&31);}
 #endif
@@ -535,7 +535,7 @@ bool companion_draw_bag_scroll(uint16_t* out,int rect[4]){
 #ifndef COMPANION_NATIVE
     if(!companion_bag_open() || !S->bag_list_only || S->ui.itemPicking || S->item_notice) return false;
     struct pd_canvas c;
-    pd_canvas_init(&c,320,208,S->pixels);
+    pd_canvas_init(&c,320,240,S->pixels);
     if(!cp_bag_draw_list(&S->ui,&c,rect)) return false;
     for(int y=rect[1];y<rect[1]+rect[3];++y)
         for(int x=rect[0];x<rect[0]+rect[2];++x){

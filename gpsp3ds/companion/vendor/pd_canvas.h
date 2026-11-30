@@ -63,12 +63,18 @@ int pd_text_width(const char* utf8);
 int pd_text_fit(struct pd_canvas* c, int x, int y, int max_w, const char* utf8, uint32_t color, uint32_t shadow);
 // Game names/nicknames must not be treated as interface translation keys.
 int pd_text_fit_raw(struct pd_canvas*, int x, int y, int max_w, const char*, uint32_t color, uint32_t shadow);
+// Center within a bounded column, retaining UTF-8 clipping and ellipsis.
+int pd_text_fit_center(struct pd_canvas*, int x, int y, int max_w, const char*, uint32_t color, uint32_t shadow);
+int pd_text_fit_center_raw(struct pd_canvas*, int x, int y, int max_w, const char*, uint32_t color, uint32_t shadow);
 // Right-aligned at right.
 void pd_text_right(struct pd_canvas* c, int right, int y, const char* utf8, uint32_t color, uint32_t shadow);
 // Word-wrapped into max_w, lineH apart, at most maxLines (the last cut with
 // "..."). Returns the lines drawn; with c NULL it only counts them.
 int pd_text_wrap(struct pd_canvas* c, int x, int y, int max_w, int lineH, int maxLines, const char* utf8,
                  uint32_t color, uint32_t shadow);
+
+int pd_text_wrap_center(struct pd_canvas*, int x, int y, int max_w, int lineH, int maxLines, const char*,
+                        uint32_t color, uint32_t shadow);
 
 // Darkens everything drawn so far towards black: alpha 0-255 (the app's
 // black-out overlays are 0xE6).

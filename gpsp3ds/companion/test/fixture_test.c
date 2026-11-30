@@ -181,7 +181,13 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
 #ifdef COMPANION_NATIVE
   if(S->snap.bag[0].count){tap_id(9200);companion_draw(output);if(!f)image(argv[2],"item");tap_id(9104);companion_draw(output);}
 #endif
-  tap_id(9002);companion_draw(output);if(!f)image(argv[2],"map-no-rom");assert(S->ui.tab==PD_TAB_MAP);assert(!companion_bag_open());
+  for(int i=0;i<S->ui.hitCount;++i){
+   struct pd_hit hit=S->ui.hits[i];
+   assert(hit.id<CP_HIT_PARTY || hit.id>CP_HIT_DEX || hit.id==CP_HIT_HOME);
+   if(hit.id==CP_HIT_HOME)assert(hit.y<30);
+  }
+  tap_id(CP_HIT_HOME);assert(companion_dashboard_open());companion_draw(output);
+  tap_id(CP_HIT_MAP);companion_draw(output);if(!f)image(argv[2],"map-no-rom");assert(S->ui.tab==PD_TAB_MAP);assert(!companion_bag_open());
   tap_id(9003);assert(S->ui.tab==PD_TAB_CARD);companion_draw(output);
   struct pd_card_info card;assert(pd_card_info(&S->game,&S->snap,&card));
   assert(card.style==PD_CARD_UNBOUND);assert(card.trainerId==S->snap.trainerId);

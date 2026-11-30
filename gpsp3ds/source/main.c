@@ -3340,7 +3340,7 @@ static void menu_build(int tab)
          else
             snprintf(about, sizeof(about), FRONTEND_NAME
 #ifdef CP_ENABLED
-                     " v" UPDATE_VERSION " Cube and Clock preview"
+                     " v" UPDATE_VERSION " Cube Layout preview"
 #else
                      " " GPSP3D_VERSION
 #endif

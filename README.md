@@ -52,7 +52,7 @@ A companion for **Pokémon Unbound** in English and supported Spanish and Russia
 
 Choose a **light or dark companion theme**, set bottom-screen artwork to **Nearest or Smooth**, and adjust gpSP’s display, audio and button settings.
 
-The companion opens on a dashboard with the Borrius map, six party slots and a 24-hour console clock. Tap a slot for Pokémon details, or open the Pokédex, Cube, full map, settings or trainer card. **Home** returns to the dashboard.
+The companion opens on a dashboard with the Borrius map, six party slots and a 24-hour console clock. Tap a slot for Pokémon details, or open the Pokédex, Cube, full map, settings or trainer card. **Home** returns to the dashboard, and Cube has a **Back** button in its header.
 
 The app uses **one HOME Menu CIA**. Choose your ROM once; later launches open it automatically. Prepared ROM data is cached to speed up subsequent starts.
 
@@ -88,7 +88,7 @@ To choose a different ROM, open **MENU → System → Unbound ROM**. A missing o
 | Item | Value |
 | --- | --- |
 | Application Title ID | `000400000BAC8200` |
-| Companion CIA version | `0.1.11` (Cube and Clock preview) |
+| Companion CIA version | `0.1.12` (Cube Layout preview) |
 | Base emulator | gpSP 3D v0.1.7 |
 
 | Supported ROM | SHA-1 |
