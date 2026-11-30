@@ -56,7 +56,8 @@ static void header(struct pd_ui *ui, struct pd_canvas *c)
     pd_fill(c, 11, 17, 16, 2, 0x172238);
     pd_round_rect(c, 16, 15, 6, 6, 2, 0x172238);
     pd_round_rect(c, 17, 16, 4, 4, 1, INK);
-    pd_text(c, 33, 10, "Unbound Dual", INK, BACKGROUND);
+    pd_fill(c,32,26,271,1,0x334766);
+    pd_text(c, 33, 9, "Unbound Dual", INK, BACKGROUND);
     pd_text_right(c, 284, 10, "Unbound (GBA)", MUTED, PD_NO_SHADOW);
 
     if (ui->dashboardBattery >= 0) {
@@ -125,6 +126,7 @@ static void party_preview(struct pd_ui *ui, struct pd_canvas *c, const struct pd
     pd_round_rect(c, 175, 42, 10, 11, 2, INK);
     pd_fill(c, 176, 44, 8, 7, PANEL);
     pd_text(c, 189, 39, "PARTY", INK, PD_NO_SHADOW);
+    pd_fill(c,175,54,134,1,0x455571);
     for (int i = 0; i < PD_PARTY_SIZE; ++i) {
         int x = 174+i%3*46, y = 57+i/3*46;
         panel(c, x, y, 43, 43, 0x303c56);
@@ -146,6 +148,21 @@ static void party_preview(struct pd_ui *ui, struct pd_canvas *c, const struct pd
     }
 }
 
+static void dashboard_clock(const struct pd_ui *ui, struct pd_canvas *c)
+{
+    char time[6] = "--:--";
+    if (ui->dashboardMinute >= 0) {
+        unsigned hour = (unsigned)ui->dashboardMinute / 60, minute = (unsigned)ui->dashboardMinute % 60;
+        time[0] = '0' + hour/10;
+        time[1] = '0' + hour%10;
+        time[3] = '0' + minute/10;
+        time[4] = '0' + minute%10;
+    }
+    panel(c,221,163,94,31,0x1b2944);
+    ui_mono(c,&PD_ICON_CLOCK,230,163+(31-PD_ICON_CLOCK.h)/2,1,0xa7cef9);
+    pd_text(c,251,pd_text_y(163,31),time,INK,BACKGROUND);
+}
+
 void cp_dashboard_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
                        const struct pd_snapshot *s)
 {
@@ -155,9 +172,37 @@ void cp_dashboard_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_ga
     party_preview(ui,c,g,s);
     button(ui,c,5,163,101,31,"POKéDEX",&PD_TAB_ART[1],NULL,CP_HIT_DEX);
     button(ui,c,112,163,103,31,cp_cube_label(g),&PD_TAB_ART[3],NULL,CP_HIT_CUBE);
+    dashboard_clock(ui,c);
     button(ui,c,5,201,101,32,"MAP",&PD_TAB_ART[2],NULL,CP_HIT_MAP);
     button(ui,c,112,201,115,32,"SETTINGS",NULL,&PD_ICON_GEAR,CP_HIT_MENU);
     button(ui,c,233,201,82,32,"INFO",NULL,&PD_ICON_INFO,CP_HIT_INFO);
+}
+
+void cp_cube_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
+                  const struct pd_snapshot *s, const struct pd_host_info *host)
+{
+    static const struct pd_bag_palette dark = {
+        .panel={{0x556888,1},{0x293955,1},{0x304563,0}}, .desc={{0x657897,1},{0x324563,1}},
+        .panelLayers=2, .tabLayers=2, .descLayers=2,
+        .fill=0x1b273e, .divider=0x334461, .text=0xe8f0ff, .textShadow=PD_NO_SHADOW,
+        .tabText=0xe7edf9, .tabTextShadow=PD_NO_SHADOW, .cursor=0x9bcdf5,
+        .descFill=0x273a58, .descText=0xf1f5ff, .descTextShadow=PD_NO_SHADOW, .hasDivider=true
+    };
+    static const struct pd_bag_palette light = {
+        .panel={{0x7085a4,1},{0xb6c8de,1},{0xdbe6f5,0}}, .desc={{0x647c9e,1},{0xc2d5ed,1}},
+        .panelLayers=2, .tabLayers=2, .descLayers=2,
+        .fill=0xecf3fb, .divider=0xcad9ec, .text=0x182944, .textShadow=PD_NO_SHADOW,
+        .tabText=0x1d304c, .tabTextShadow=PD_NO_SHADOW, .cursor=0x2b5f98,
+        .descFill=0xd7e6f8, .descText=0x182944, .descTextShadow=PD_NO_SHADOW, .hasDivider=true
+    };
+    ui->bagPalette = pd_dark ? &dark : &light;
+    pd_fill(c,0,0,c->w,c->h,BACKGROUND);
+    if (!ui->itemPicking) {
+        panel(c,4,4,312,22,0x233450);
+        ui_art(c,&PD_TAB_ART[3],10,7,1);
+        pd_text(c,31,pd_text_y(4,22),cp_cube_label(g),INK,PD_NO_SHADOW);
+    }
+    ui_bag_tab(ui,c,g,s,host,30);
 }
 
 void cp_dashboard_nav(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g)

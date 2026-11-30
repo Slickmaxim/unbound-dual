@@ -26,6 +26,7 @@ void companion_invalidate(void);
 bool companion_bag_open(void);
 bool companion_dashboard_open(void);
 void companion_dashboard_battery(int level);
+void companion_dashboard_clock(int hour,int minute);
 unsigned companion_interval_ms(void);
 void companion_feedback(unsigned elapsed_us);
 size_t companion_memory(void);

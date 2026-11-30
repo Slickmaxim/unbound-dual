@@ -246,3 +246,5 @@ Sonic Advance 1 and 2, Ace Combat Advance, Asterix, Downhill Jam, Pokémon Emera
 
 - Added a dark-blue touch dashboard from the shared design with a live Borrius map, party sprites and HP, battery indicator, and shortcuts to the Pokédex, Cube, map, settings and trainer card.
 - The Pokédex uses ROM entries and the player's seen/caught save flags. The dashboard has five shortcuts and leaves the concept's tracker position empty.
+
+- The former tracker space displays the 3DS system clock in 24-hour format. The Cube has a matching header, light/dark palettes, and more distinct item selection and Use controls. The scroll-only redraw still updates the existing list rectangle.

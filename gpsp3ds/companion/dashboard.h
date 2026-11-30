@@ -10,6 +10,8 @@ enum {
 
 void cp_dashboard_draw(struct pd_ui *, struct pd_canvas *, const struct pd_game *,
                        const struct pd_snapshot *);
+void cp_cube_draw(struct pd_ui *, struct pd_canvas *, const struct pd_game *,
+                  const struct pd_snapshot *, const struct pd_host_info *);
 void cp_dashboard_nav(struct pd_ui *, struct pd_canvas *, const struct pd_game *);
 void cp_dex_draw(struct pd_ui *, struct pd_canvas *, const struct pd_game *,
                  const struct pd_snapshot *);

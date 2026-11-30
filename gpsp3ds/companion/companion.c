@@ -383,6 +383,14 @@ void companion_dashboard_battery(int level)
     S->ui.dashboardBattery=level;
     if(companion_dashboard_open()) companion_invalidate();
 }
+void companion_dashboard_clock(int hour,int minute)
+{
+    if(!S || hour<0 || hour>=24 || minute<0 || minute>=60) return;
+    int day_minute=hour*60+minute;
+    if(S->ui.dashboardMinute==day_minute) return;
+    S->ui.dashboardMinute=day_minute;
+    if(companion_dashboard_open()) companion_invalidate();
+}
 bool companion_bag_open(void){return supported&&S&&S->ui.tab==PD_TAB_BAG;}
 unsigned companion_interval_ms(void){return S?S->interval:1000;}
 size_t companion_memory(void){return cp_memory_used();}

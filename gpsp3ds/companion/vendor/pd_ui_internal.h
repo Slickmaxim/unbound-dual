@@ -181,7 +181,7 @@ void ui_party_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
                   const struct pd_host_info* host);
 void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s);
 void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s,
-                const struct pd_host_info* host);
+                const struct pd_host_info* host, int top);
 bool ui_bag_act(struct pd_ui* ui, int id, const struct pd_snapshot* s);
 // The party's slots for USE / GIVE's pick, the ones it can't go to faded.
 void ui_item_grid(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s);

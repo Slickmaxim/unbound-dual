@@ -7,7 +7,7 @@ const struct pd_game* ui_game;
 bool cp_item_available(int item);
 void cp_ui_init(struct pd_ui *ui,struct pd_settings *settings){
     memset(ui,0,sizeof(*ui));ui->settings=settings;ui->tab=PD_TAB_DASHBOARD;
-    ui->dashboardBattery=-1;
+    ui->dashboardBattery=ui->dashboardMinute=-1;
     ui->summarySlot=ui->bagSelected=ui->pressedId=ui->focusId=-1;
     ui->mapPage=ui->mapSel=ui->mapDungeon=-1;
     ui->handheldParty=true;
@@ -35,7 +35,7 @@ void cp_ui_draw(struct pd_ui *ui,struct pd_canvas*c,const struct pd_game*g,const
     struct pd_host_info host={.itemCanUse=cp_item_available};
     if(ui->overlay==PD_OVERLAY_PLACES)ui_places_overlay(ui,c,g);
     else if(ui->tab==PD_TAB_PARTY)ui_party_tab(ui,&content,g,s,&host);
-    else if(ui->tab==PD_TAB_BAG)ui_bag_tab(ui,&content,g,s,&host);
+    else if(ui->tab==PD_TAB_BAG)cp_cube_draw(ui,&content,g,s,&host);
     else if(ui->tab==PD_TAB_CARD)ui_card_tab(ui,&content,g,s);
     else if(ui->tab==PD_TAB_DEX)cp_dex_draw(ui,&content,g,s);
     else ui_map_tab(ui,&content,g,s,&host);

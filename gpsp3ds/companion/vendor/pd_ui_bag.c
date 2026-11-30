@@ -154,26 +154,29 @@ static int open_tab(struct pd_canvas* c, const struct pd_bag_palette* p, int x, 
 
 // The pocket tabs down the left, the open one joined to the list.
 static void tabs(struct pd_ui* ui, struct pd_canvas* c, const struct pd_bag_palette* p, const struct bag_view* v,
-                 int x, int w, int bottom, int panelX) {
-    int visible = ui->shoulderTabs ? (bottom - CONTENT_Y + 3) / (TAB_H + 3) : v->tabs;
+                 int x, int w, int top, int bottom, int panelX) {
+    const bool compact = top > CONTENT_Y;
+    const int tab_h = compact ? 19 : TAB_H;
+    int visible = ui->shoulderTabs ? (bottom - top + 3) / (tab_h + 3) : v->tabs;
     if (visible < 1) return;
     int first = v->active >= visible ? v->active - visible + 1 : 0;
     for (int i = first; i < v->tabs; i++) {
-        int y = CONTENT_Y + (i-first) * (TAB_H + 3);
-        if (ui->shoulderTabs && y + TAB_H > bottom) break;
+        int y = top + (i-first) * (tab_h + 3);
+        if (ui->shoulderTabs && y + tab_h > bottom) break;
         bool open = i == v->active;
         uint32_t fill = p->panel[p->tabLayers].color;
         // The open tab reaches onto the list's frame (beside the list only: with the shoulder hints it stands alone).
-        const bool joined = open && !ui->shoulderTabs;
-        int f = joined ? open_tab(c, p, x, y, panelX, fill, y == CONTENT_Y) : pd_layered_box(c, x, y, w, TAB_H, 3, p->panel, p->tabLayers, fill);
+        const bool joined = open && !ui->shoulderTabs && !compact;
+        int f = joined ? open_tab(c, p, x, y, panelX, fill, y == top) : pd_layered_box(c, x, y, w, tab_h, compact ? 4 : 3, p->panel, p->tabLayers, compact && open ? p->descFill : fill);
         const char* name = ui->bagSource ? ui->bagSource->pocketName(ui->bagSource->ctx,v->pockets[i]) : v->pockets[i] < 0 ? "ALL" : pd_pocket_name(v->pockets[i]);
         // The capitals (font rows 4-12, the shadow 13), a free row and the open tab's 2-row underline, centred as one block
         // on every tab: the line never touches the letters (a tab's inside is only 16-20 rows).
-        int capTop = y + f + (TAB_H - 2 * f - 13 + 1) / 2;
+        int capTop = y + f + (tab_h - 2 * f - 13 + 1) / 2;
         int tx = x + f + 5, ty = capTop - 4;
         pd_text_fit(c, tx, ty, w - 2 * f - 8, name, p->tabText, p->tabTextShadow);
         // The app's tab-wide underline, a row clear of the letters' shadow.
-        if (open) pd_fill(c, tx, capTop + 11, x + w - f - 5 - tx, 2, p->cursor);
+        if (open && compact) pd_fill(c, x+f+1, y+4, 2, tab_h-8, p->cursor);
+        else if (open) pd_fill(c, tx, capTop + 11, x + w - f - 5 - tx, 2, p->cursor);
         // A backend's bag keys its tabs by its own pocket ids (ui->bagPocket), the shared one by the tab's place.
         const int key = ui->bagSource ? v->pockets[i] : i;
         const int hitId = HIT_BAG_TAB + key;
@@ -181,11 +184,11 @@ static void tabs(struct pd_ui* ui, struct pd_canvas* c, const struct pd_bag_pale
         // The D-pad cursor, on the tab it chose (not on the open one, until it is moved there).
         if (ui->bagTabs && ui->bagTabKey == key) {
             pd_fill(c, x, y, w, 2, PD_VALUE);
-            pd_fill(c, x, y + TAB_H - 2, w, 2, PD_VALUE);
-            pd_fill(c, x, y, 2, TAB_H, PD_VALUE);
-            pd_fill(c, x + w - 2, y, 2, TAB_H, PD_VALUE);
+            pd_fill(c, x, y + tab_h - 2, w, 2, PD_VALUE);
+            pd_fill(c, x, y, 2, tab_h, PD_VALUE);
+            pd_fill(c, x + w - 2, y, 2, tab_h, PD_VALUE);
         }
-        ui_add_hit(ui, x, y, w, TAB_H, hitId);
+        ui_add_hit(ui, x, y, w, tab_h, hitId);
     }
 }
 
@@ -226,6 +229,8 @@ static void list_content(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
         const struct bag_row* row = &v->rows[i];
         const struct pd_item* it = &row->item;
         bool cursor = i == ui->bagSelected || ui->pressedId == HIT_BAG_ROW + i;
+        if (ui->bagPalette && ((i & 1) || cursor))
+            pd_fill(c, ix+1, ry, iw-8, BAG_ROW-1, pd_mix(p->fill, p->cursor, cursor ? 34 : 12));
         if (cursor) pd_triangle(c, ix + 4, ry + 3, 6, PD_RIGHT, p->cursor);
         const char* name = row->name;
         char fallback[16];
@@ -287,7 +292,14 @@ static void description(struct pd_ui* ui, struct pd_canvas* c, const struct pd_g
     }
     pd_text_wrap(c, tx, y + f + 1, tw, 16, (h - 2 * f) / 16, text, p->descText, p->descTextShadow);
     int bh = (h - 2 * f - 2) / 2, by = y + f + 1, bx = x + w - f - bw - 2;
-    if (use) ui_button(ui, c, bx, by, bw, bh, "USE", HIT_BAG_USE);
+    if (use && ui->bagPalette) {
+        int h = bh+3;
+        uint32_t fill = pd_mix(p->descFill,p->cursor,ui->pressedId==HIT_BAG_USE ? 90 : 45);
+        pd_round_rect(c,bx,by,bw,h,4,p->cursor);
+        pd_round_rect(c,bx+1,by+1,bw-2,h-2,3,fill);
+        pd_text(c,bx+(bw-pd_text_width("USE"))/2,pd_text_y(by,h),"USE",p->descText,PD_NO_SHADOW);
+        ui_add_hit(ui,bx,by,bw,h,HIT_BAG_USE);
+    } else if (use) ui_button(ui, c, bx, by, bw, bh, "USE", HIT_BAG_USE);
     if (give) ui_button(ui, c, bx, use ? by + bh + 2 : by, bw, bh, "GIVE", HIT_BAG_GIVE);
 }
 
@@ -382,7 +394,7 @@ bool ui_bag_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
 }
 
 void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s,
-                const struct pd_host_info* host) {
+                const struct pd_host_info* host, int top) {
     bag_list.ui = NULL;
     if (ui->itemPicking) { item_picker(ui,c,g,s); return; }
     if (!s->bagOk) {
@@ -398,21 +410,22 @@ void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
     if (ui->bagSort == 1) qsort(bag_view.rows, (size_t) bag_view.count, sizeof(bag_view.rows[0]), by_name);
     else if (ui->bagSort == 2) qsort(bag_view.rows, (size_t) bag_view.count, sizeof(bag_view.rows[0]), by_count);
     if (ui->bagSelected >= bag_view.count) ui->bagSelected = -1;
-    int tabW = c->w * 27 / 100, panelX = MARGIN + tabW - (ui->shoulderTabs ? 0 : 3);
+    int tabW = c->w * 27 / 100, panelX = MARGIN + tabW - (ui->shoulderTabs || top > CONTENT_Y ? 0 : 3);
     bool details = ui->bagSelected >= 0 && (!ui->bagSource || ui->bagDetails);
     int bottom = details ? c->h - MARGIN - DESC_H - 4 : c->h - MARGIN;
-    int panelW = c->w - MARGIN - panelX, panelH = bottom - CONTENT_Y;
-    int frame = pd_layered_box(c, panelX, CONTENT_Y, panelW, panelH, 3, p->panel, p->panelLayers, p->fill);
+    int panelW = c->w - MARGIN - panelX, panelH = bottom - top;
+    int frame = pd_layered_box(c, panelX, top, panelW, panelH, top > CONTENT_Y ? 5 : 3, p->panel, p->panelLayers, p->fill);
     bag_list.ui = ui;
     bag_list.palette = p;
-    bag_list.x = panelX + frame;
-    bag_list.y = CONTENT_Y + frame + 1;
-    bag_list.w = panelW - 2 * frame;
-    bag_list.h = panelH - 2 * frame - 2;
+    int inset = frame + (top > CONTENT_Y ? 2 : 0);
+    bag_list.x = panelX + inset;
+    bag_list.y = top + inset + 1;
+    bag_list.w = panelW - 2 * inset;
+    bag_list.h = panelH - 2 * inset - 2;
     list_content(ui, c, p, &bag_view, bag_list.x, bag_list.y, bag_list.w, bag_list.h);
     const bool sort = !details && (ui->shoulderTabs || ui->bagSelected < 0);
     const int sortY = c->h - MARGIN - 22;
-    tabs(ui, c, p, &bag_view, MARGIN, tabW - 4, sort ? sortY - 3 : bottom, panelX);
+    tabs(ui, c, p, &bag_view, MARGIN, tabW - 4, top, sort ? sortY - 3 : bottom, panelX);
     if (sort) {
         // SORT: under the tabs, like the description bar's corner.
         static const char* const SORTS[3] = { "DEFAULT", "NAME", "COUNT" };
@@ -434,5 +447,5 @@ void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
 void pd_ui_bag_view(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s) {
     ui->hitCount = 0;
     if (!ui->keepBackdrop) pd_backdrop(c);
-    ui_bag_tab(ui, c, g, s, NULL);
+    ui_bag_tab(ui, c, g, s, NULL, CONTENT_Y);
 }

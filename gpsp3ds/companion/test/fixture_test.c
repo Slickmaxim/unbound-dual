@@ -138,6 +138,15 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
   assert(companion_update(1));assert(S->snap.partyCount==1);assert(S->snap.party[0].species==496);assert(S->snap.party[0].level==11);assert(S->snap.party[0].hp==34);
   assert(companion_dashboard_open());
   companion_dashboard_battery(5);
+  companion_dashboard_clock(23,59);
+  assert(S->ui.dashboardMinute==1439);
+  companion_draw(output);
+  companion_dashboard_clock(23,59);
+  assert(!S->dirty);
+  companion_dashboard_clock(24,0);
+  assert(!S->dirty);
+  companion_dashboard_clock(0,0);
+  assert(S->dirty && S->ui.dashboardMinute==0);
   companion_draw(output);if(!f)image(argv[2],"dashboard");
   for(int i=0;i<S->ui.hitCount;++i) {
    struct pd_hit hit=S->ui.hits[i];
@@ -163,6 +172,9 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
   for(int i=0;i<S->ui.hitCount;++i){int id=S->ui.hits[i].id;assert(id!=HIT_BAG_USE&&id!=HIT_BAG_GIVE&&id!=HIT_SUMMARY_TAKE&&id!=HIT_SUMMARY_PC&&id!=HIT_MAP_FLY&&id!=HIT_MAP_TAKE_OFF);}
   tap_id(9001);companion_draw(output);if(!f)image(argv[2],"bag");assert(S->ui.tab==PD_TAB_BAG);assert(companion_bag_open());
   check_bag_partial_draw();
+  companion_options(true,false);
+  check_bag_partial_draw();
+  companion_options(false,false);
   if(!f)check_bag_item_touch();
   else check_battle_cube_touch();
   companion_draw(output);

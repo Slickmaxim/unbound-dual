@@ -30,6 +30,7 @@
 #include <sys/stat.h>
 #include <citro3d.h>
 #include <math.h>
+#include <time.h>
 #include "libretro.h"
 #include "ctr-gpu.h"
 #include "ui.h"
@@ -3339,7 +3340,7 @@ static void menu_build(int tab)
          else
             snprintf(about, sizeof(about), FRONTEND_NAME
 #ifdef CP_ENABLED
-                     " v" UPDATE_VERSION " Dashboard preview"
+                     " v" UPDATE_VERSION " Cube and Clock preview"
 #else
                      " " GPSP3D_VERSION
 #endif
@@ -4252,8 +4253,18 @@ static void run_game(void)
 #ifdef CP_ENABLED
       if (opt_bottom == 3 && !guide_shown) {
          u64 begin = svcGetSystemTick();
-         static u64 next_battery;
-         if (cp_battery_ready && companion_dashboard_open() && begin >= next_battery) {
+         static u64 next_clock, next_battery;
+         bool dashboard = companion_dashboard_open();
+         if (dashboard && begin >= next_clock) {
+            struct tm console_clock;
+            time_t now = time(NULL);
+            next_clock = begin + SYSCLOCK_ARM11;
+            // libctru exposes the console clock through time(), as used for
+            // the game's RTC. The dashboard uses the unadjusted time.
+            if (gmtime_r(&now, &console_clock))
+               companion_dashboard_clock(console_clock.tm_hour, console_clock.tm_min);
+         }
+         if (cp_battery_ready && dashboard && begin >= next_battery) {
             u8 level;
             next_battery = begin + 5ULL * SYSCLOCK_ARM11;
             if (R_SUCCEEDED(PTMU_GetBatteryLevel(&level)) && level <= 5)

@@ -418,6 +418,7 @@ struct pd_ui {
     const struct pd_game* drawnGame;
     bool hostHasStates;              // the host's STATES tab has slots to show
     enum pd_tab tab;
+    int dashboardMinute; // 0–1439, negative when unavailable
     int dashboardBattery; // charge level 0–5; negative when unavailable
     enum pd_tab tabBeforeBattle; // the tab a battle took over from
     bool battleOnBar;            // BATTLE leads the bar: a battle is on
