@@ -672,7 +672,16 @@ static void identify(struct pd_game* g) {
     cp_identity_commit(g->sha1);
 identified:
     if (!strcmp(g->sha1, "b4776b82a4c7915d0fadeaa27e013523f99dfd94")) {
-        g->cfg = &PD_CONFIG_UNBOUND;
+        // The English build ships species, item and move names only. Fill the type
+        // numbering from the shared 2.1.1.1 tables so the party screen matches the
+        // localised builds instead of falling back to retail's 412-species table.
+        static struct pd_config en;
+        static struct pd_text en_text;
+        en = PD_CONFIG_UNBOUND;
+        en_text = *PD_CONFIG_UNBOUND.text;
+        pd_unbound_en_text(&en_text);
+        en.text = &en_text;
+        g->cfg = &en;
         g->language = 'E';
     } else if (!strcmp(g->sha1, "0ce2a880aa097f1dce4e1db8ee513d0e82d15859")) {
         g->cfg = &PD_CONFIG_UNBOUND_FR;

@@ -14,4 +14,6 @@ struct pd_unbound_profile {
 };
 // Unknown patches are deliberately not accepted by filename or game header.
 const struct pd_unbound_profile* pd_unbound_profile(const char* sha1);
+// The English 2.1.1.1 build shares its type numbering with the localised profiles.
+void pd_unbound_en_text(struct pd_text* text);
 #endif
