@@ -94,7 +94,7 @@ To choose a different ROM, open **MENU → System → Unbound ROM**. A missing o
 | Supported ROM | SHA-1 |
 | --- | --- |
 | Unbound 2.1.1.1 English | `b4776b82a4c7915d0fadeaa27e013523f99dfd94` |
-| Unbound Z-A (English) | `5a4354488753896608125d4dbdaa33451b1fbeb7` |
+| Unbound Z-A Megas (English) | `5a4354488753896608125d4dbdaa33451b1fbeb7` |
 | Unbound ES v1.08 | `d5b312465c0a95bcb6428bd61cc170994a2a65fc` |
 | Unbound ES v1.08 sinza | `117449bd7822fad0db293a4f7e364787e4f8543a` |
 | Unbound ES 2.1.1.1 | `1104054a3061b35b85b04757fbca5a3686cca60c` |
@@ -102,6 +102,8 @@ To choose a different ROM, open **MENU → System → Unbound ROM**. A missing o
 | Unbound RU 2.1.1.1 (P.E.) | `87d1485eaa64e242d39874add766a34f46cd9b32` |
 
 To prepare the Russian ROM, follow the [P.E. patch instructions](https://github.com/PEdeveloper/pokemon-unbound-ru).
+
+The Z-A Megas build is the exact SHA-1 above. Its species, item and map tables can be regenerated from your own ROM with `python3 gpsp3ds/companion/tools/gen_unbound_es.py path/to/rom.gba`; the generator refuses any other hash.
 
 ROMs, Nintendo's BIOS and saves are not included. The open source BIOS replacement inherited from gpSP is supplied with its source under `bios/`.
 

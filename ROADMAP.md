@@ -17,6 +17,7 @@ What's been reported, what's done, and what's next. Reports come from
 | slickmaxim | English party types: the 24-type Unbound numbering (Fairy included, 1294-species table) replaces retail's 412-entry fallback | 🧪 host test; console check pending |
 | slickmaxim | German Unbound 2.1.1.1 (Port 2.1.0): exact profile, German names, umlauts and ß glyphs, 24-type names ("Fee") | 🧪 host test; console check pending |
 | slickmaxim | German interface language (`i18n/de.json`, Deutsch in Display → Interface language) with umlaut-safe menu and dialog rendering | 🧪 host regression; console check pending |
+| slickmaxim | Z-A Megas: dedicated profile validation covers its SHA-1, live table pointers, 1314 species, 767 items and the 24-type chart | 🧪 host test; console check pending |
 
 ## Released
 

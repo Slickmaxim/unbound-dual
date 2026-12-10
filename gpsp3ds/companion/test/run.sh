@@ -19,4 +19,5 @@ for style in pokedaisy; do
     "$build/companion-bag-refresh-test"
     "$build/companion-type-table-test"
     "$build/companion-german-rom-test"
+    "$build/companion-za-profile-test"
 done
