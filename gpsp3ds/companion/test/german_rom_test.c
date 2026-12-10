@@ -34,7 +34,17 @@ int main(void) {
     assert(profile->language == 'D');
     assert(profile->text == &pd_text_unbound_de);
     assert(profile->itemDescs == 0x08876200 && profile->speciesInfo == 0x099E0C9C);
-    assert(profile->partyGfxCRC == 0x41B3DA66);
+    // The German port patched the code around InitRegionMap and moved the
+    // pointer's literal pool; the profile points at the unchanged name table.
+    assert(profile->mapsecsTable == 0x083f1CAC);
+    // Its font/status/party graphics were replaced too, and the exact-offset
+    // CRCs only apply to the Russian build, so the German profile carries none.
+    // Its fonts and party backdrop sit at the stock addresses but carry the
+    // German graphics, so their CRCs differ from the English fingerprints; the
+    // status art is still found by fingerprint.
+    assert(profile->normalFontCRC == 0x28F5BD03 && profile->smallFontCRC == 0xD5606BB7);
+    assert(profile->normalWidthsCRC == 0xC3CEC263 && profile->partyGfxCRC == 0x41B3DA66);
+    assert(profile->statusGfxCRC == 0);
 
     // The generated tables hold the German strings, including "Fee" and the
     // 24-type numbering the party screen reads.
@@ -66,6 +76,6 @@ int main(void) {
         assert(ink);
     }
 
-    puts("German Unbound: profile, 24 types, umlauts and ß glyphs PASS");
+    puts("German Unbound: profile, map name table, 24 types, umlauts and ß glyphs PASS");
     return 0;
 }

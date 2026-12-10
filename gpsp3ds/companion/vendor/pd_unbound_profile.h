@@ -11,6 +11,9 @@ struct pd_unbound_profile {
     uint32_t learnsets, monIconTable, itemIconTable;
     uint32_t normalFontCRC, normalWidthsCRC;
     uint32_t smallFontCRC, statusGfxCRC, partyGfxCRC;
+    // ROM address of the mapsec name table when the port moved the pointer's
+    // literal pool but kept the table itself (0: read the stock literal).
+    uint32_t mapsecsTable;
 };
 // Unknown patches are deliberately not accepted by filename or game header.
 const struct pd_unbound_profile* pd_unbound_profile(const char* sha1);

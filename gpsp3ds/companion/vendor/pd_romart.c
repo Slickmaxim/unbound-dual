@@ -181,7 +181,7 @@ void pd_romart_scan(const struct pd_game* g) {
     const struct pd_blob_sig* sigs[PD_BLOB_COUNT];
     static uint8_t* decoded[PD_BLOB_COUNT];
     bool direct[PD_BLOB_COUNT] = {0};
-    if (profile && profile->language == 'R') {
+    if (profile && (profile->language == 'R' || profile->language == 'D')) {
         for (unsigned i = 0; i < sizeof(local) / sizeof(local[0]); i++)
             direct[local[i].id] = local[i].crc != 0;
     }

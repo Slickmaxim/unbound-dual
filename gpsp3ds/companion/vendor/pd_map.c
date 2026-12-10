@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 #include "pd_games.h"
+#include "pd_unbound_profile.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -202,7 +203,15 @@ static bool read_rom_map(const struct pd_game* g, struct pd_map_art* art, struct
         free(map);
     }
     free(tiles);
-    ok = ok && rrm_ptr(g, RRM_LIT_NAMES, &namesOff) && rrm_ptr(g, RRM_LIT_CORNERS, &cornersOff) &&
+    // Some translations patch the code around InitRegionMap and move the
+    // pointer's literal pool while the name table stays put; the profile then
+    // names the table directly.
+    const struct pd_unbound_profile* profile = pd_unbound_profile(g->sha1);
+    uint32_t profileNames = profile ? profile->mapsecsTable : 0;
+    bool namesOk = profileNames >= 0x08000000u && profileNames - 0x08000000u < g->romSize
+                       ? (namesOff = profileNames - 0x08000000u, true)
+                       : rrm_ptr(g, RRM_LIT_NAMES, &namesOff);
+    ok = ok && namesOk && rrm_ptr(g, RRM_LIT_CORNERS, &cornersOff) &&
          rrm_ptr(g, RRM_LIT_DIMS, &dimsOff) && rrm_ptr(g, RRM_LIT_SEVII, &seviiOff);
     // ROM spans are borrowed; keep these tables across later ROM reads.
     uint8_t corners[RRM_SECTIONS*4], dims[RRM_SECTIONS*4], sevii[3*30];

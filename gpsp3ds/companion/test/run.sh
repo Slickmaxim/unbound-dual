@@ -19,5 +19,6 @@ for style in pokedaisy; do
     "$build/companion-bag-refresh-test"
     "$build/companion-type-table-test"
     "$build/companion-german-rom-test"
+    if [ -n "${UNBOUND_DE_ROM:-}" ]; then "$build/companion-de-rom-test" "$UNBOUND_DE_ROM" "$fixtures" "$build/shots"; fi
     "$build/companion-za-profile-test"
 done
