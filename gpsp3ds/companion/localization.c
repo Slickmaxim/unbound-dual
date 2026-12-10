@@ -4,6 +4,7 @@
 
 struct translation { const char *en, *localized; };
 #include "translations_es.inc"
+#include "translations_de.inc"
 #include "translations_ru.inc"
 
 static const struct language {
@@ -13,6 +14,7 @@ static const struct language {
 } languages[UD_LANGUAGE_COUNT] = {
     [UD_ENGLISH] = {"en", "English", NULL, 0},
     [UD_SPANISH] = {"es", "Español", translations_es, sizeof translations_es / sizeof *translations_es},
+    [UD_GERMAN] = {"de", "Deutsch", translations_de, sizeof translations_de / sizeof *translations_de},
     [UD_RUSSIAN] = {"ru", "Русский", translations_ru, sizeof translations_ru / sizeof *translations_ru},
 };
 

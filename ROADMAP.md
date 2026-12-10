@@ -16,6 +16,7 @@ What's been reported, what's done, and what's next. Reports come from
 | slickmaxim | UI audit preview: consistent message and update dialogs, wrapped localized text, ROM and settings touch bounds, first-frame bottom screen, Places list and Trainer Card navigation | 🧪 Host fixtures and package verification; console retest pending |
 | slickmaxim | English party types: the 24-type Unbound numbering (Fairy included, 1294-species table) replaces retail's 412-entry fallback | 🧪 host test; console check pending |
 | slickmaxim | German Unbound 2.1.1.1 (Port 2.1.0): exact profile, German names, umlauts and ß glyphs, 24-type names ("Fee") | 🧪 host test; console check pending |
+| slickmaxim | German interface language (`i18n/de.json`, Deutsch in Display → Interface language) with umlaut-safe menu and dialog rendering | 🧪 host regression; console check pending |
 
 ## Released
 

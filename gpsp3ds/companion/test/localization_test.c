@@ -8,7 +8,7 @@
 #include <string.h>
 
 int main(void) {
-    const char* codes[] = {"en", "es", "ru"};
+    const char* codes[] = {"en", "es", "de", "ru"};
     for (int language = 0; language < UD_LANGUAGE_COUNT; ++language) {
         ud_language_set(language);
         assert(!strcmp(ud_language_code(), codes[language]));
@@ -19,6 +19,12 @@ int main(void) {
     assert(ud_language_get() == UD_ENGLISH);
     ud_language_set_code("es");
     assert(!strcmp(ud_tr("Show FPS"), "Mostrar FPS"));
+    ud_language_set_code("de");
+    assert(!strcmp(ud_language_name(), "Deutsch"));
+    assert(!strcmp(ud_tr("Interface language"), "Sprache"));
+    assert(!strcmp(ud_tr("Show FPS"), "FPS anzeigen"));
+    assert(!strcmp(ud_tr("CUBE"), "CUBE"));
+    assert(!strcmp(ud_tr("Gible"), "Gible"));
     ud_language_set_code("ru");
     assert(!strcmp(ud_language_name(), "Русский"));
     assert(!strcmp(ud_tr("Interface language"), "Язык интерфейса"));
@@ -38,6 +44,17 @@ int main(void) {
         unsigned ink = 0;
         for (int y = 0; y < PD_FONT_HEIGHT; ++y) ink |= glyph->rows[y];
         assert(ink);
+    }
+
+    // The German interface and ROM names use these Latin-1 letters.
+    static const unsigned german[] = {0x00C4, 0x00D6, 0x00DC, 0x00E4, 0x00F6, 0x00FC, 0x00DF};
+    for (size_t c = 0; c < sizeof german / sizeof *german; ++c) {
+        for (size_t i = 0; i < sizeof(fonts) / sizeof(*fonts); ++i) {
+            const ui_glyph* glyph = ui_glyph_of(fonts[i], german[c]);
+            assert(glyph != ui_glyph_of(fonts[i], '?') && glyph->adv > 0);
+        }
+        const struct pd_glyph* glyph = pd_font_glyph(german[c]);
+        assert(glyph->codepoint == german[c] && glyph->advance > 0);
     }
 
     const char* tabs[] = {"PARTY", "CUBE", "MAP", "CARD", "MENU"};
@@ -102,6 +119,7 @@ int main(void) {
     const char *errors[] = {
         "Could not open this long game path. Make sure the ROM is still on the SD card. Try selecting it again.",
         "No se pudo abrir este archivo. Comprueba que la tarjeta SD esté insertada y vuelve a seleccionar el juego.",
+        "Diese Datei konnte nicht geöffnet werden. Prüfe, ob die SD-Karte eingelegt ist, und wähle das Spiel erneut.",
         "Не удалось открыть файл игры. Убедитесь, что карта памяти вставлена, и попробуйте выбрать игру снова.",
     };
     for (int language=0; language<UD_LANGUAGE_COUNT; ++language) {
@@ -131,5 +149,5 @@ int main(void) {
     assert(scr_browser_hit(8,LIST_Y+3*LIST_ROW_H+10,2,5)==-1);
     puts("Screens: localized error wrapping and browser, dialog and update hit areas PASS");
     puts("Settings: all localized tabs, Back, row gaps, switches and slider endpoints PASS");
-    puts("Localization: English/Spanish/Russian config keys, Cyrillic glyphs and menu rendering PASS");
+    puts("Localization: English/Spanish/German/Russian config keys, Cyrillic and German glyphs, menu rendering PASS");
 }

@@ -130,7 +130,7 @@
   "Electric": "Электр.",
   "Emulation": "Эмуляция",
   "Emulator": "Эмулятор",
-  "English / Español / Русский. Applies to menus;\nthe game keeps its language.": "English / Español / Русский.\nЯзык игры зависит от ROM.",
+  "English / Español / Deutsch / Русский. Applies to menus;\nthe game keeps its language.": "English / Español / Deutsch / Русский.\nЯзык игры зависит от ROM.",
   "Experimental": "Пробный",
   "Experimental: draw once, move each layer's\npixels. Usually slower on a 3DS.": "Рисует один раз и смещает пиксели\nкаждого слоя. Обычно медленнее.",
   "FAIRY": "ФЕЯ",

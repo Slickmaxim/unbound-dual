@@ -3145,7 +3145,7 @@ static void menu_build(int tab)
       }
       case 1:
 #ifdef CP_ENABLED
-         mrow_choice(M_CP_LANGUAGE,"Interface language",ud_language_name(),"English / Español / Русский. Applies to menus;\nthe game keeps its language.");
+         mrow_choice(M_CP_LANGUAGE,"Interface language",ud_language_name(),"English / Español / Deutsch / Русский. Applies to menus;\nthe game keeps its language.");
          mrow_choice(M_CP_DARK,"Companion theme",opt_cp_dark?"Dark":"Light","PokeDaisy interface colours.\nGame sprites keep their original colours.");
          mrow_choice(M_CP_FILTER,"Companion filtering",opt_cp_smooth?"Smooth":"Nearest","Scaling for the bottom screen's art.\nNearest keeps pixels free of blending.");
 #endif
