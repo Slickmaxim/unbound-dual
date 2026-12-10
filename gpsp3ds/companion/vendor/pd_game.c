@@ -700,6 +700,7 @@ identified:
             localized.cyrillic = profile->language == 'R';
             if (localized.cyrillic) localized.probeCategory = "Семя";
             if (profile->language == 'S') localized.probeCategory = "SEMILLA";
+            if (profile->language == 'D') localized.probeCategory = "Samen";
             localized.itemDescs = &items;
             localized.speciesInfo = profile->speciesInfo;
             localized.speciesCount = localized.text->speciesCount;

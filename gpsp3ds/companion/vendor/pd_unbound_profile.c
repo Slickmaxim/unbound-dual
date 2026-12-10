@@ -7,6 +7,7 @@ extern const struct pd_text pd_text_unbound_es;
 extern const struct pd_text pd_text_unbound_es_sinza;
 extern const struct pd_text pd_text_unbound_es_2111;
 extern const struct pd_text pd_text_unbound_za;
+extern const struct pd_text pd_text_unbound_de;
 static const struct pd_unbound_profile profiles[] = {
     {
         "5a4354488753896608125d4dbdaa33451b1fbeb7", "Unbound Z-A (English)",
@@ -31,6 +32,12 @@ static const struct pd_unbound_profile profiles[] = {
         'S', &pd_text_unbound_es_2111,
         0x08876200, 0x099E0C9C, 0x09A41FEC, 0x09A1D5B4, 0x09A32BDC,
         0x09A2457C, 0x09A217FC, 0x0825A554, 0x4EEA4916, 0xC3CEC263, 0xEAEF5632, 0x75613347, 0
+    },
+    {
+        "24cd4082d89760d02e3563c1c3bc9704b7a80dbf", "Unbound DE 2.1.1.1 (Port 2.1.0)",
+        'D', &pd_text_unbound_de,
+        0x08876200, 0x099E0C9C, 0x09A41FEC, 0x09A1D5B4, 0x09A32BDC,
+        0x09A2457C, 0x09A217FC, 0x0825A554, 0x4EEA4916, 0xC3CEC263, 0xEAEF5632, 0xA431E0C0, 0x41B3DA66
     },
     {
         "87d1485eaa64e242d39874add766a34f46cd9b32", "Unbound RU 2.1.1.1 (P.E.)",

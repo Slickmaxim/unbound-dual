@@ -5,7 +5,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: GPLv3 with attribution" src="https://img.shields.io/badge/license-GPLv3-a98be5?style=flat-square"></a>
   <img alt="Platform: Nintendo 3DS" src="https://img.shields.io/badge/platform-Nintendo_3DS-8be5d0?style=flat-square">
-  <img alt="Supported ROMs: English, Spanish and Russian" src="https://img.shields.io/badge/Unbound-EN%20%2F%20ES%20%2F%20RU-c3a6ff?style=flat-square">
+  <img alt="Supported ROMs: English, Spanish, German and Russian" src="https://img.shields.io/badge/Unbound-EN%20%2F%20ES%20%2F%20DE%20%2F%20RU-c3a6ff?style=flat-square">
   <img alt="Release v0.2.1" src="https://img.shields.io/badge/release-v0.2.1-e8bf7a?style=flat-square">
 </p>
 
@@ -38,7 +38,7 @@
 
 ## The bottom screen
 
-A companion for **Pokémon Unbound** in English and supported Spanish and Russian builds, designed for Nintendo 3DS, including Old 3DS in 2D. The game runs through gpSP's ARM11 JIT; the companion reads game data to display useful information while you play.
+A companion for **Pokémon Unbound** in English and supported Spanish, German and Russian builds, designed for Nintendo 3DS, including Old 3DS in 2D. The game runs through gpSP's ARM11 JIT; the companion reads game data to display useful information while you play.
 
 | Tab | What you can see |
 | --- | --- |
@@ -62,7 +62,7 @@ The app uses **one HOME Menu CIA**. Choose your ROM once; later launches open it
 
 v0.2.1 includes the improvements tested in Test 17, along with a release you can install from the app.
 
-- **More languages.** Three Spanish ROM builds and the Russian P.E. patch are supported, including their Party graphics. Choose English, Español or Русский for the app interface under **MENU → Display → Interface language**.
+- **More languages.** Three Spanish ROM builds, the German 2.1.1.1 port and the Russian P.E. patch are supported, including their Party graphics. Choose English, Español, Deutsch or Русский for the app interface under **MENU → Display → Interface language**.
 - **Smoother bag scrolling.** The item list and scrollbar redraw as you scroll, on a schedule that targets 30 updates per second.
 - **Use items from the bag.** While in the field, select a supported medicine, berry or PP item and tap **Use** to choose a Pokémon. Supported TMs and HMs open the teaching screen in the game.
 - **Fast-forward indicator.** Use 2×, 3× or 4×. The active speed appears in the top-right corner of the game screen.
@@ -98,6 +98,7 @@ To choose a different ROM, open **MENU → System → Unbound ROM**. A missing o
 | Unbound ES v1.08 | `d5b312465c0a95bcb6428bd61cc170994a2a65fc` |
 | Unbound ES v1.08 sinza | `117449bd7822fad0db293a4f7e364787e4f8543a` |
 | Unbound ES 2.1.1.1 | `1104054a3061b35b85b04757fbca5a3686cca60c` |
+| Unbound DE 2.1.1.1 (Port 2.1.0) | `24cd4082d89760d02e3563c1c3bc9704b7a80dbf` |
 | Unbound RU 2.1.1.1 (P.E.) | `87d1485eaa64e242d39874add766a34f46cd9b32` |
 
 To prepare the Russian ROM, follow the [P.E. patch instructions](https://github.com/PEdeveloper/pokemon-unbound-ru).

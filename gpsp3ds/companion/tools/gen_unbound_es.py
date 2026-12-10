@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate Spanish and English Z-A display tables from the user's ROM, never download a game.
+"""Regenerate Spanish, Z-A and German Unbound display tables from the user's ROM, never download a game.
 GPL-3.0; based on PokeDaisy's Gen 3/CFRU table formats (see vendor/NOTICE).
 """
 import argparse,hashlib,json,struct
@@ -11,6 +11,7 @@ PROFILES={
  'd5b312465c0a95bcb6428bd61cc170994a2a65fc': ('es', 'ES v1.08', 0x0964C778, 1314, 0x095FBC90, 767, 0x0963BC90),
  '117449bd7822fad0db293a4f7e364787e4f8543a': ('es_sinza', 'ES v1.08 sinza', 0x0966A98C, 1294, 0x08876200, 729, 0x099E0C9C),
  '1104054a3061b35b85b04757fbca5a3686cca60c': ('es_2111', 'ES 2.1.1.1', 0x0966A98C, 1294, 0x08876200, 729, 0x099E0C9C),
+ '24cd4082d89760d02e3563c1c3bc9704b7a80dbf': ('de', 'DE 2.1.1.1 Port 2.1.0', 0x0966A98C, 1294, 0x08876200, 729, 0x099E0C9C),
 }
 B=0x08000000
 CH={0:' ',0x2d:'&',0x2e:'+',0x35:'=',0x36:';',0x51:'¿',0x52:'¡',0x5a:'Í',0x5b:'%',0x5c:'(',0x5d:')',0x6f:'í',0x77:'',0xab:'!',0xac:'?',0xad:'.',0xae:'-',0xaf:'·',0xb0:'…',0xb1:'“',0xb2:'”',0xb3:'‘',0xb4:"'",0xb5:'♂',0xb6:'♀',0xb7:'¥',0xb8:',',0xb9:'×',0xba:'/',0xf0:':'}
@@ -52,10 +53,15 @@ def generate(rom):
   chart.append((atk,defender,mult*10))
  assert len(chart)==131 and (16,23,0) in chart and (23,16,200) in chart
  types=[text(B+at+4+i*7,7) for i in range(24)]
- assert types[0]=='Normal' and types[23]=='Fairy'
+ assert types[0]=='Normal' and types[23]==('Fee' if tag=='de' else 'Fairy')
 
- assert species[496]=='Gible'
- if tag=='za':
+ assert species[496]==('Kaumalat' if tag=='de' else 'Gible')
+ if tag=='de':
+  assert species[1]=='Bisasam' and species[25]=='Pikachu'
+  assert moves[33][0]=='Tackle'
+  assert items[13]=='Trank' and items[728]=='Hisui-Stein'
+  assert secs[0x59]=='Bellinburg' and natures[0]=='Robust'
+ elif tag=='za':
   assert moves[33][0]=='Tackle' and moves[45][0]=='Growl'
   assert items[13]=='Potion' and items[728]=='Hisui Rock'
   assert items[729]=='Dragoninite' and items[764]=='Crabominite'
@@ -65,7 +71,7 @@ def generate(rom):
   assert items[13]=='Poción' and items[728]=='Roca Hisui'
   if tag=='es':assert items[729]=='Dragonitita' and items[764]=='Crabominablita'
   assert secs[0x59]==('Ciudad Bellin' if tag=='es_2111' else 'Pueblo Bellin') and natures[0]=='Fuerte'
- prefix = 'za' if tag == 'za' else 'es'
+ prefix = 'es' if tag.startswith('es') else tag
  q=lambda s:json.dumps(s,ensure_ascii=False)
  lines=['// Generated from user-provided Unbound '+label+' by tools/gen_unbound_es.py.', '// SHA-1: '+sha+'; display text/metadata only, no graphics or ROM binary.', '#include "pd_tables.h"']
  for name,values,count in [(f'{prefix}_species',species,species_count),(f'{prefix}_items',items,item_count),(f'{prefix}_mapsecs',secs,197)]:

@@ -104,6 +104,14 @@ static const char* gen3_char(uint8_t c) {
     case 0xB8: return ",";
     case 0xBA: return "/";
     case 0xF0: return ":";
+    // The Unbound 2.1.1.1 patches keep German letters here (the ES tables use
+    // the same slots for their accented vowels).
+    case 0xF1: return "Ä";
+    case 0xF2: return "Ö";
+    case 0xF3: return "Ü";
+    case 0xF4: return "ä";
+    case 0xF5: return "ö";
+    case 0xF6: return "ü";
     default: return "?";
     }
 }

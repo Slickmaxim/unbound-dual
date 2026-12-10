@@ -18,4 +18,5 @@ for style in pokedaisy; do
     "$build/companion-fps-overlay-test"
     "$build/companion-bag-refresh-test"
     "$build/companion-type-table-test"
+    "$build/companion-german-rom-test"
 done
