@@ -13,12 +13,22 @@ static char rom_path_saved[700];
 static char trusted_sha[41];
 static bool trusted_identity;
 static uint32_t sample_hash(const uint8_t*p,size_t n){uint32_t h=2166136261u;for(size_t i=0;i<n;i++)h=(h^p[i])*16777619u;return h;}
+static uint32_t sample_at(FILE*f,size_t at,size_t size){
+ uint8_t b[4096];if(at>=size)return 0;size_t n=size-at;if(n>sizeof(b))n=sizeof(b);
+ if(fseek(f,(long)at,SEEK_SET))return 0;if(fread(b,1,n,f)!=n)return 0;return sample_hash(b,n);
+}
 static bool identity_stamp(bool write_stamp,size_t size){
  struct stat st; if(stat(rom_path_saved,&st))return false; char path[800];snprintf(path,sizeof(path),"sdmc:/3ds/gpsp3d/companion-cache/rom-id.bin");
- FILE*f=fopen(rom_path_saved,"rb");if(!f)return false;uint8_t b[4096];size_t n=fread(b,1,sizeof(b),f);uint32_t first=sample_hash(b,n);if(fseek(f,size>sizeof(b)?(long)(size-sizeof(b)):0,SEEK_SET)){fclose(f);return false;}n=fread(b,1,sizeof(b),f);uint32_t last=sample_hash(b,n);fclose(f);
- struct {uint32_t magic,version,size,mtime,first,last;char sha[41];} v={0x49425043,1,(uint32_t)size,(uint32_t)st.st_mtime,first,last,{0}};
+ FILE*f=fopen(rom_path_saved,"rb");if(!f)return false;
+ /* The GBA header at the start and the 0xFF padding at the end are the same in
+  * every Unbound build, so the first and last blocks alone cannot tell them
+  * apart (the English ROM was taken for the German one and showed its text).
+  * Store samples from the middle of the file as well. */
+ uint32_t first=sample_at(f,0,size),q1=sample_at(f,size/4,size),mid=sample_at(f,size/2,size),q3=sample_at(f,size/4*3,size),last=sample_at(f,size>4096?size-4096:0,size);
+ fclose(f);
+ struct {uint32_t magic,version,size,mtime,first,q1,mid,q3,last;char sha[41];} v={0x49425043,2,(uint32_t)size,(uint32_t)st.st_mtime,first,q1,mid,q3,last,{0}};
  if(write_stamp){memcpy(v.sha,trusted_sha,41);mkdir("sdmc:/3ds/gpsp3d/companion-cache",0777);f=fopen(path,"wb");if(!f)return false;bool ok=fwrite(&v,1,sizeof(v),f)==sizeof(v);fclose(f);return ok;}
- f=fopen(path,"rb");if(!f)return false;struct {uint32_t magic,version,size,mtime,first,last;char sha[41];} old;bool ok=fread(&old,1,sizeof(old),f)==sizeof(old)&&fgetc(f)==EOF;fclose(f);if(!ok||old.magic!=v.magic||old.version!=1||old.size!=v.size||old.mtime!=v.mtime||old.first!=v.first||old.last!=v.last||old.sha[40])return false;memcpy(trusted_sha,old.sha,41);return true;
+ f=fopen(path,"rb");if(!f)return false;struct {uint32_t magic,version,size,mtime,first,q1,mid,q3,last;char sha[41];} old;bool ok=fread(&old,1,sizeof(old),f)==sizeof(old)&&fgetc(f)==EOF;fclose(f);if(!ok||old.magic!=v.magic||old.version!=2||old.size!=v.size||old.mtime!=v.mtime||old.first!=v.first||old.q1!=v.q1||old.mid!=v.mid||old.q3!=v.q3||old.last!=v.last||old.sha[40])return false;memcpy(trusted_sha,old.sha,41);return true;
 }
 bool cp_identity_sha(size_t size,char out[41]){if(!trusted_identity)trusted_identity=identity_stamp(false,size);if(trusted_identity){memcpy(out,trusted_sha,41);return true;}return false;}
 void cp_identity_commit(const char sha[41]){memcpy(trusted_sha,sha,41);trusted_identity=true;identity_stamp(true,R.size);}

@@ -14,7 +14,8 @@ What's been reported, what's done, and what's next. Reports come from
 | slickmaxim | v2: ignore hidden snapshot counters for dirty redraw; Display Scaling: Nearest without the linear upscale pass | 🧪 host regression; console retest pending (v1 works, minor periodic stutter reported) |
 
 | slickmaxim | UI audit preview: consistent message and update dialogs, wrapped localized text, ROM and settings touch bounds, first-frame bottom screen, Places list and Trainer Card navigation | 🧪 Host fixtures and package verification; console retest pending |
-| slickmaxim | English party types: the 24-type Unbound numbering (Fairy included, 1294-species table) replaces retail's 412-entry fallback | 🧪 host test; console check pending |
+| slickmaxim | English party types: the 24-type Unbound numbering (Fairy included, 1294-species table) replaces retail's 412-entry fallback | ✅ host test; console verified on Old 3DS (Gardevoir: Psychic / Fairy) |
+| slickmaxim | ROM identity cache sampled only the header and the FF padding, which are identical in every Unbound build, so the English ROM was taken for the German one and showed German text. Sample the middle of the file too (stamp version 2) | ✅ host build; console verified on Old 3DS (English names restored) |
 | slickmaxim | German Unbound 2.1.1.1 (Port 2.1.0): exact profile, German names, umlauts and ß glyphs, 24-type names ("Fee"), its own patched region-map table and German font CRCs | ✅ host test; console verified on Old 3DS (title, menu, party, KARTE, mapsecs) |
 | slickmaxim | German interface language (`i18n/de.json`, Deutsch in Display → Interface language) with umlaut-safe menu and dialog rendering | ✅ host regression; console verified on Old 3DS |
 | slickmaxim | Z-A Megas: dedicated profile validation covers its SHA-1, live table pointers, 1314 species, 767 items and the 24-type chart | 🧪 host test; console check pending |
