@@ -18,8 +18,8 @@ What's been reported, what's done, and what's next. Reports come from
 | slickmaxim | ROM identity cache sampled only the header and the FF padding, which are identical in every Unbound build, so the English ROM was taken for the German one and showed German text. Sample the middle of the file too (stamp version 2) | ✅ host build; console verified on Old 3DS (English names restored) |
 | slickmaxim | German Unbound 2.1.1.1 (Port 2.1.0): exact profile, German names, umlauts and ß glyphs, 24-type names ("Fee"), its own patched region-map table and German font CRCs | ✅ host test; console verified on Old 3DS (title, menu, party, KARTE, mapsecs) |
 | slickmaxim | German interface language (`i18n/de.json`, Deutsch in Display → Interface language) with umlaut-safe menu and dialog rendering | ✅ host regression; console verified on Old 3DS |
-| slickmaxim | Z-A Megas: dedicated profile validation covers its SHA-1, live table pointers, 1314 species, 767 items and the 24-type chart | 🧪 host test; console check of the rebuilt package pending |
-| slickmaxim | The Z-A and ES name tables repeat "Fight" in type slot 18, which no species or move uses, so the summary listed a phantom `Fight 2x` weakness. Blank every type slot the data never references | 🧪 host test; console retest pending |
+| slickmaxim | Z-A Megas: dedicated profile validation covers its SHA-1, live table pointers, 1314 species, 767 items and the 24-type chart | ✅ host test; console verified on Old 3DS (Thundercap Mt. map label, party, Trainer Card, MENU; `rom-id.bin` keeps the Z-A SHA) |
+| slickmaxim | The Z-A and ES name tables repeat "Fight" in type slot 18, which no species or move uses, so the summary listed a phantom `Fight 2x` weakness. Blank every type slot the data never references | ✅ host test; console verified on Old 3DS (Serperior shows only its five real weaknesses) |
 
 ## Released
 
