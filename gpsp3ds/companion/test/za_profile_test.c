@@ -52,6 +52,9 @@ int main(void) {
     assert(!strcmp(pd_text_unbound_za.mapsecs[0x59], "Bellin Town"));
     assert(pd_text_unbound_za.typeNamesCount == 24);
     assert(!strcmp(pd_text_unbound_za.typeNames[23], "Fairy"));
+    // The ROM keeps a stale "Fight" in slot 18, but no species or move uses it;
+    // the generator blanks it so the summary cannot list a phantom matchup.
+    assert(!strcmp(pd_text_unbound_za.typeNames[18], ""));
 
     cfg.text = &pd_text_unbound_za;
     game.cfg = &cfg;

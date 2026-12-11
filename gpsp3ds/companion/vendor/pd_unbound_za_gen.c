@@ -5924,7 +5924,7 @@ static const char* const za_type_names[24] = {
  "Ice",
  "Dragon",
  "Dark",
- "Fight",
+ "",
  "",
  "",
  "",

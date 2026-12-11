@@ -53,6 +53,13 @@ def generate(rom):
   chart.append((atk,defender,mult*10))
  assert len(chart)==131 and (16,23,0) in chart and (23,16,200) in chart
  types=[text(B+at+4+i*7,7) for i in range(24)]
+ # Some builds keep a stale name in a type slot that no species or move uses:
+ # Z-A and ES repeat "Fight" in slot 18. The summary would list that phantom
+ # matchup, so blank every slot the data never references.
+ used={t for _,t,_ in moves.values()}
+ for i in range(1,species_count):
+  used.add(rom[stats_addr-B+i*28+6]);used.add(rom[stats_addr-B+i*28+7])
+ types=[s if i in used else '' for i,s in enumerate(types)]
  assert types[0]=='Normal' and types[23]==('Fee' if tag=='de' else 'Fairy')
 
  assert species[496]==('Kaumalat' if tag=='de' else 'Gible')

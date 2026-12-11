@@ -5924,7 +5924,7 @@ static const char* const es_type_names[24] = {
  "Ice",
  "Dragon",
  "Dark",
- "Fight",
+ "",
  "",
  "",
  "",
