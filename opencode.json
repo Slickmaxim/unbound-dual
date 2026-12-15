@@ -4,6 +4,22 @@
       "context7": {
         "type": "remote",
         "url": "https://mcp.context7.com/mcp"
+      },
+      "azahar": {
+        "type": "local",
+        "command": [
+          "docker",
+          "run",
+          "-i",
+          "--rm",
+          "--user",
+          "1000:1000",
+          "-v",
+          "/home/slickmaxim/unbound-dual-v0.2.1:/work",
+          "-v",
+          "/tmp/opencode/azahar-sd:/work/azahar-sd",
+          "ghcr.io/michvllni/mcp-azahar"
+        ]
       }
     }
   }
