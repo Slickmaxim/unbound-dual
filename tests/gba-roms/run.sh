@@ -41,7 +41,7 @@ arm-linux-gnueabihf-gcc -O1 -Ilibretro -Ilibretro/libretro-common/include "$HERE
 
 arm-linux-gnueabihf-gcc -O1 "$HERE/guest_call.c" $OBJS -lstdc++ -lpthread -lm -o "$WORK/guest_call"
 qemu-arm "$WORK/guest_call"
-arm-linux-gnueabihf-gcc -O1 -Ilibretro "$HERE/wait_bios.c" $OBJS -lstdc++ -lpthread -lm -o "$WORK/wait_bios"
+arm-linux-gnueabihf-gcc -O1 -Ilibretro -Ilibretro/libretro-common/include "$HERE/wait_bios.c" $OBJS -lstdc++ -lpthread -lm -o "$WORK/wait_bios"
 timeout 15 qemu-arm "$WORK/wait_bios"
 if [ -n "${UNBOUND_TEST_ROM:-}" ] && [ -n "${UNBOUND_RAM_FIXTURE:-}" ]; then
   arm-linux-gnueabihf-gcc -O1 "$HERE/unbound_item.c" $OBJS -lstdc++ -lpthread -lm -o "$WORK/unbound_item"
@@ -49,7 +49,7 @@ if [ -n "${UNBOUND_TEST_ROM:-}" ] && [ -n "${UNBOUND_RAM_FIXTURE:-}" ]; then
 fi
 if [ -n "${UNBOUND_TEST_ROM:-}" ]; then
   # Savestate validation: roundtrip must match, corrupted states rejected.
-  arm-linux-gnueabihf-gcc -O1 -Ilibretro "$HERE/savestate_test.c" $OBJS -lstdc++ -lpthread -lm -o "$WORK/savestate_test"
+  arm-linux-gnueabihf-gcc -O1 -Ilibretro -Ilibretro/libretro-common/include "$HERE/savestate_test.c" $OBJS -lstdc++ -lpthread -lm -o "$WORK/savestate_test"
   timeout 300 qemu-arm "$WORK/savestate_test" "$UNBOUND_TEST_ROM"
 fi
 
