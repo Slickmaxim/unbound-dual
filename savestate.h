@@ -94,6 +94,7 @@ const u8* bson_find_key(const u8 *srcp, const char *key);
 bool bson_read_int32(const u8 *srcp, const char *key, u32* value);
 bool bson_read_int32_array(const u8 *srcp, const char *key, u32* value, unsigned cnt);
 bool bson_read_bytes(const u8 *srcp, const char *key, void* buffer, unsigned cnt);
+bool bson_check_bytes_size(const u8 *srcp, const char *key, unsigned cnt);
 
 /* this is an upper limit, leave room for future (?) stuff */
 #define GBA_STATE_MEM_SIZE                    (416*1024)

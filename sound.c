@@ -635,22 +635,39 @@ bool sound_check_savestate(const u8 *src)
   for (i = 0; i < sizeof(gvars)/sizeof(gvars[0]); i++)
     if (!bson_contains_key(snddoc, gvars[i], BSON_TYPE_INT32))
       return false;
-  if (!bson_contains_key(snddoc, "wav-samples", BSON_TYPE_BIN))
+  if (!bson_check_bytes_size(snddoc, "wav-samples", sizeof(wave_samples)))
     return false;
 
+  {
+    u32 buf_base_v, gbc_idx_v;
+    if (!bson_read_int32(snddoc, "buf-base", &buf_base_v) ||
+        !bson_read_int32(snddoc, "gbc-buf-idx", &gbc_idx_v) ||
+        buf_base_v >= sizeof(sound_buffer) || gbc_idx_v >= sizeof(sound_buffer))
+      return false;
+  }
 
   for (i = 0; i < 2; i++)
   {
     char tn[4] = {'d', 's', '0' + i, 0};
     const u8 *sndchan = bson_find_key(snddoc, tn);
+    u32 fifo_base_v, fifo_top_v, buf_idx_v;
+    int j;
     if (!sndchan)
       return false;
 
-    for (i = 0; i < sizeof(dsvars)/sizeof(dsvars[0]); i++)
-      if (!bson_contains_key(sndchan, dsvars[i], BSON_TYPE_INT32))
+    for (j = 0; j < sizeof(dsvars)/sizeof(dsvars[0]); j++)
+      if (!bson_contains_key(sndchan, dsvars[j], BSON_TYPE_INT32))
         return false;
 
-    if (!bson_contains_key(sndchan, "fifo-bytes", BSON_TYPE_BIN))
+    if (!bson_check_bytes_size(sndchan, "fifo-bytes", sizeof(direct_sound_channel[0].fifo)))
+      return false;
+
+    if (!bson_read_int32(sndchan, "fifo-base", &fifo_base_v) ||
+        !bson_read_int32(sndchan, "fifo-top", &fifo_top_v) ||
+        !bson_read_int32(sndchan, "buf-idx", &buf_idx_v) ||
+        fifo_base_v >= sizeof(direct_sound_channel[0].fifo) ||
+        fifo_top_v > sizeof(direct_sound_channel[0].fifo) ||
+        buf_idx_v >= sizeof(sound_buffer))
       return false;
   }
 
@@ -658,12 +675,19 @@ bool sound_check_savestate(const u8 *src)
   {
     char tn[4] = {'g', 's', '0' + i, 0};
     const u8 *sndchan = bson_find_key(snddoc, tn);
+    u32 sample_tbl_v, sweep_shift_v;
+    int j;
     if (!sndchan)
       return false;
 
-    for (i = 0; i < sizeof(gsvars)/sizeof(gsvars[0]); i++)
-      if (!bson_contains_key(sndchan, gsvars[i], BSON_TYPE_INT32))
+    for (j = 0; j < sizeof(gsvars)/sizeof(gsvars[0]); j++)
+      if (!bson_contains_key(sndchan, gsvars[j], BSON_TYPE_INT32))
         return false;
+
+    if (!bson_read_int32(sndchan, "sample-tbl", &sample_tbl_v) ||
+        !bson_read_int32(sndchan, "sweep-shift", &sweep_shift_v) ||
+        sample_tbl_v > 3 || sweep_shift_v > 7)
+      return false;
   }
 
   return true;

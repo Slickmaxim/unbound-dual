@@ -2810,13 +2810,15 @@ bool memory_check_savestate(const u8 *src)
   if (!memdoc || !bakdoc || !dmadoc)
     return false;
 
-  // Check memory buffers (TODO: check sizes!)
-  if (!bson_contains_key(memdoc, "iwram", BSON_TYPE_BIN) ||
-      !bson_contains_key(memdoc, "ewram", BSON_TYPE_BIN) ||
-      !bson_contains_key(memdoc, "vram", BSON_TYPE_BIN) ||
-      !bson_contains_key(memdoc, "oamram", BSON_TYPE_BIN) ||
-      !bson_contains_key(memdoc, "palram", BSON_TYPE_BIN) ||
-      !bson_contains_key(memdoc, "ioregs", BSON_TYPE_BIN) ||
+  // Check memory buffers, including their exact sizes (the reads below
+  // refuse mismatched sizes, but validation must fail before any state
+  // is mutated, so sizes are verified here too)
+  if (!bson_check_bytes_size(memdoc, "iwram", 0x8000) ||
+      !bson_check_bytes_size(memdoc, "ewram", 0x40000) ||
+      !bson_check_bytes_size(memdoc, "vram", sizeof(vram)) ||
+      !bson_check_bytes_size(memdoc, "oamram", sizeof(oam_ram)) ||
+      !bson_check_bytes_size(memdoc, "palram", sizeof(palette_ram)) ||
+      !bson_check_bytes_size(memdoc, "ioregs", sizeof(io_registers)) ||
       !bson_contains_key(memdoc, "dma-bus", BSON_TYPE_INT32))
      return false;
 
@@ -2825,20 +2827,60 @@ bool memory_check_savestate(const u8 *src)
     if (!bson_contains_key(bakdoc, vars32[i], BSON_TYPE_INT32))
       return false;
 
-  if (!bson_contains_key(bakdoc, "gpio-regs", BSON_TYPE_BIN) ||
+  if (!bson_check_bytes_size(bakdoc, "gpio-regs", sizeof(gpio_regs)) ||
       !bson_contains_key(bakdoc, "rtc-data-words", BSON_TYPE_ARR))
       return false;
+  {
+    u32 rtc_words[2];
+    if (!bson_read_int32_array(bakdoc, "rtc-data-words", rtc_words, 2))
+      return false;
+  }
+
+  /* Loaded fields that are later used as indices, shift counts or enum
+   * selectors must be in range, or a crafted state turns into host
+   * out-of-bounds access once the guest runs. */
+  {
+    u32 flash_size_v, flash_bank_v, eeprom_mode_v, eeprom_addr_v, eeprom_counter_v;
+    u32 rtc_write_v, rtc_cmd_v, rtc_state_v, rtc_bits_v, rtc_bitcnt_v;
+    if (!(bson_read_int32(bakdoc, "flash-size", &flash_size_v) &&
+          bson_read_int32(bakdoc, "flash-bank-num", &flash_bank_v) &&
+          bson_read_int32(bakdoc, "eeprom-mode", &eeprom_mode_v) &&
+          bson_read_int32(bakdoc, "eeprom-addr", &eeprom_addr_v) &&
+          bson_read_int32(bakdoc, "eeprom-counter", &eeprom_counter_v) &&
+          bson_read_int32(bakdoc, "rtc-write-mode", &rtc_write_v) &&
+          bson_read_int32(bakdoc, "rtc-cmd", &rtc_cmd_v) &&
+          bson_read_int32(bakdoc, "rtc-state", &rtc_state_v) &&
+          bson_read_int32(bakdoc, "rtc-data-bit-cnt", &rtc_bits_v) &&
+          bson_read_int32(bakdoc, "rtc-bit-cnt", &rtc_bitcnt_v)))
+      return false;
+    if ((flash_size_v != FLASH_SIZE_64KB && flash_size_v != FLASH_SIZE_128KB) ||
+        flash_bank_v >= flash_size_v)
+      return false;
+    if (eeprom_mode_v > 7 || eeprom_addr_v > 0x1FFF8 ||
+        eeprom_counter_v > 64 || (eeprom_mode_v == EEPROM_BASE_MODE && eeprom_counter_v > 1))
+      return false;
+    if (rtc_write_v > 2 || rtc_cmd_v > 0xFF || rtc_state_v > 7 ||
+        rtc_bits_v > 64 || rtc_bitcnt_v > 64)
+      return false;
+  }
 
   for (i = 0; i < DMA_CHAN_CNT; i++)
   {
     char tname[2] = {'0' + i, 0};
     const u8 *dmastr = bson_find_key(dmadoc, tname);
+    u32 src_dir_v, dst_dir_v;
+    int j;
     if (!dmastr)
       return false;
 
-    for (i = 0; i < sizeof(dmavars32)/sizeof(dmavars32[0]); i++)
-      if (!bson_contains_key(dmastr, dmavars32[i], BSON_TYPE_INT32))
+    for (j = 0; j < sizeof(dmavars32)/sizeof(dmavars32[0]); j++)
+      if (!bson_contains_key(dmastr, dmavars32[j], BSON_TYPE_INT32))
         return false;
+
+    if (!bson_read_int32(dmastr, "src-dir", &src_dir_v) ||
+        !bson_read_int32(dmastr, "dst-dir", &dst_dir_v) ||
+        src_dir_v > 3 || dst_dir_v > 3)
+      return false;
   }
   return true;
 }

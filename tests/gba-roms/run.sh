@@ -47,6 +47,11 @@ if [ -n "${UNBOUND_TEST_ROM:-}" ] && [ -n "${UNBOUND_RAM_FIXTURE:-}" ]; then
   arm-linux-gnueabihf-gcc -O1 "$HERE/unbound_item.c" $OBJS -lstdc++ -lpthread -lm -o "$WORK/unbound_item"
   qemu-arm "$WORK/unbound_item" "$UNBOUND_TEST_ROM" "$UNBOUND_RAM_FIXTURE/ewram.bin" "$UNBOUND_RAM_FIXTURE/iwram.bin"
 fi
+if [ -n "${UNBOUND_TEST_ROM:-}" ]; then
+  # Savestate validation: roundtrip must match, corrupted states rejected.
+  arm-linux-gnueabihf-gcc -O1 -Ilibretro "$HERE/savestate_test.c" $OBJS -lstdc++ -lpthread -lm -o "$WORK/savestate_test"
+  timeout 300 qemu-arm "$WORK/savestate_test" "$UNBOUND_TEST_ROM"
+fi
 
 fail=0
 echo "== self-modifying code (smc.gba)"

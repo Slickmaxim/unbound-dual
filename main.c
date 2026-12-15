@@ -400,6 +400,14 @@ bool main_check_savestate(const u8 *src)
         !bson_contains_key(p, "irq", BSON_TYPE_INT32) ||
         !bson_contains_key(p, "status", BSON_TYPE_INT32))
       return false;
+
+    {
+      /* prescale is a shift count (values 0/6/8/10 from the hardware
+       * prescaler table); bound it so reload/count shifts stay defined */
+      u32 prescale_v;
+      if (!bson_read_int32(p, "prescale", &prescale_v) || prescale_v > 10)
+        return false;
+    }
   }
 
   return true;
