@@ -2941,9 +2941,12 @@ static bool process_deferred_exits(void)
     thumb         = deferred_exits[deferred_exit_count].thumb;
 
 #ifdef HAVE_RAM_PAGE_INVALIDATE
-    /* any block -> VRAM code: through a lookup stub (it checks the code is
-     * still the same), in the source block's own cache */
-    if((branch_target >> 24) == 0x06 &&
+    /* Block in the ROM cache -> RAM or VRAM code: through a lookup stub
+     * (it checks the code is still the same), in the source block's own
+     * cache. A direct link would go stale when the RAM cache drops the
+     * target block on an SMC write (the ROM cache is not flushed then). */
+    if(((branch_target >> 24) == 0x02 || (branch_target >> 24) == 0x03 ||
+        (branch_target >> 24) == 0x06) &&
      !(branch_source >= ram_translation_cache &&
        branch_source < ram_translation_cache + RAM_TRANSLATION_CACHE_SIZE))
     {
@@ -2961,10 +2964,11 @@ static bool process_deferred_exits(void)
       continue;
     }
 
-    /* RAM block -> RAM or VRAM code: through a lookup stub, never directly
-     * into the other block's translation (which a write may drop on its own) */
+    /* RAM block -> RAM, VRAM or ROM code: through a lookup stub, never
+     * directly into the other block's translation (which a write may drop
+     * on its own; a ROM flush likewise reuses the target's old offset) */
     if(((branch_target >> 24) == 0x02 || (branch_target >> 24) == 0x03 ||
-        (branch_target >> 24) == 0x06) &&
+        (branch_target >> 24) == 0x06 || (branch_target >> 24) == 0x08) &&
      branch_source >= ram_translation_cache &&
      branch_source < ram_translation_cache + RAM_TRANSLATION_CACHE_SIZE)
     {

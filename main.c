@@ -193,7 +193,18 @@ u32 function_cc update_gba(int remaining_cycles)
           for (i = 0; i < 4; i++)
           {
             if(dma[i].start_type == DMA_START_HBLANK)
+            {
+              /* A DMA can write over RAM code (overlay loads): drop the
+               * noted pages before the guest resumes, or it would keep
+               * executing the pre-DMA translations. (Interpreter builds
+               * execute from memory directly and need no flush.) */
+#ifdef HAVE_DYNAREC
+              if(dma_transfer(i, &dma_cycles) & CPU_ALERT_SMC)
+                flush_translation_cache_ram();
+#else
               dma_transfer(i, &dma_cycles);
+#endif
+            }
           }
         }
 
@@ -225,7 +236,14 @@ u32 function_cc update_gba(int remaining_cycles)
           for (i = 0; i < 4; i++)
           {
             if(dma[i].start_type == DMA_START_VBLANK)
+            {
+#ifdef HAVE_DYNAREC
+              if(dma_transfer(i, &dma_cycles) & CPU_ALERT_SMC)
+                flush_translation_cache_ram();
+#else
               dma_transfer(i, &dma_cycles);
+#endif
+            }
           }
         }
         else if (vcount == 228)
