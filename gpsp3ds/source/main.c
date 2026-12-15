@@ -878,7 +878,7 @@ static void blit_to_top(const u16 *src, unsigned pitch, gfx3dSide_t side)
 
 static C3D_RenderTarget *gpu_top[2];   /* left, right eye */
 static C3D_Tex           gpu_tex[2];
-static u16              *gpu_stage[2]; /* 256 x 160, linear memory */
+static u16              *gpu_stage[3][2]; /* 3 buffers x 256 x 160, linear memory (see gpu_stage_frame) */
 
 static int opt_smooth_fwd(void);
 /* Keep initialization on the CPU. Waiting for a synchronous GSP transfer
@@ -1035,10 +1035,21 @@ static bool gpu_init(void)
             opt_smooth_fwd() == 2 ? GPU_LINEAR : GPU_NEAREST);
       C3D_TexSetWrap(&gpu_tex[e], GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
       memset(gpu_tex[e].data, 0, gpu_tex[e].size);
-      gpu_stage[e] = (u16*)linearAlloc(256 * GBA_H * 2);
-      if (!gpu_stage[e])
+      gpu_stage[0][e] = (u16*)linearAlloc(256 * GBA_H * 2);
+      if (!gpu_stage[0][e])
          return false;
-      memset(gpu_stage[e], 0, 256 * GBA_H * 2);
+      memset(gpu_stage[0][e], 0, 256 * GBA_H * 2);
+   }
+   for (e = 0; e < 2; e++)
+   {
+      int k;
+      for (k = 1; k < 3; k++)
+      {
+         gpu_stage[k][e] = (u16*)linearAlloc(256 * GBA_H * 2);
+         if (!gpu_stage[k][e])
+            return false;
+         memset(gpu_stage[k][e], 0, 256 * GBA_H * 2);
+      }
    }
    /* 2x buffers for Crisp scaling (optional: without them Crisp = Sharp) */
    gpu_up_ok = true;
@@ -1251,21 +1262,36 @@ static void gpu_clear(void)
 
 /* Step 1, on core 2: copy the finished frame(s) into GPU-visible memory.
  * Pure CPU work, no system calls (the GPU itself is driven from the main
- * thread: talking to the GPU from core 2 froze the 3DS). */
-static int gpu_staged_uploads;
+ * thread: talking to the GPU from core 2 froze the 3DS).
+ *
+ * The staging buffers rotate through 3 slots: the present thread hands a
+ * buffer to the GPU's asynchronous display transfer and moves on (its
+ * "busy" flag clears at submit, not at transfer completion), so the next
+ * frame must not overwrite the buffer the GPU may still be reading.
+ * FrameBegin's queue-idle gate bounds the lag to about a frame, and three
+ * slots cover that plus the submit in flight. The slot index and eye
+ * count are published together in one atomic word after the copies and
+ * their cache flushes, so the present thread never sees a half-staged
+ * frame. Only the staging thread (core 2 hook, or the main thread when
+ * the render thread is off) writes gpu_stage_next. */
+static volatile u32 gpu_stage_pub;   /* bits 0-1: buffer index, bits 8-9: uploads */
+static int gpu_stage_next;
 static void gpu_stage_frame(const u16 *left, const u16 *right, unsigned pitch)
 {
    int uploads = (stereo_mode && right) ? 2 : 1, e;
+   int idx = gpu_stage_next;
    unsigned y;
    for (e = 0; e < uploads; e++)
    {
       const u16 *src = e ? right : left;
       for (y = 0; y < GBA_H; y++)
-         memcpy(gpu_stage[e] + y * 256, src + y * pitch, GBA_W * 2);
+         memcpy(gpu_stage[idx][e] + y * 256, src + y * pitch, GBA_W * 2);
       if (fast_flush)
-         flush_cache_locked(gpu_stage[e], 256 * GBA_H * 2);
+         flush_cache_locked(gpu_stage[idx][e], 256 * GBA_H * 2);
    }
-   gpu_staged_uploads = uploads;
+   __dmb();
+   __atomic_store_n(&gpu_stage_pub, (u32)idx | ((u32)uploads << 8), __ATOMIC_RELEASE);
+   gpu_stage_next = (idx + 1) % 3;
 }
 
 /* Step 2, on the main thread: hand the frame to the GPU. The GPU then copies
@@ -1279,7 +1305,11 @@ static void gpu_submit(void)
    const s16 screen_w = wide ? TOP_W * 2 : TOP_W;
    const int ff_speed=__atomic_load_n(&ff_indicator_speed,__ATOMIC_RELAXED);
    const int fps = __atomic_load_n(&fps_indicator, __ATOMIC_RELAXED);
-   int uploads = gpu_staged_uploads, eyes = (stereo_mode && !wide) ? 2 : 1, e;
+   const u32 stage_pub = __atomic_load_n(&gpu_stage_pub, __ATOMIC_ACQUIRE);
+   const int stage_idx = (int)(stage_pub & 3u) < 3 ? (int)(stage_pub & 3u) : 0;
+   int uploads = (int)((stage_pub >> 8) & 3u), eyes = (stereo_mode && !wide) ? 2 : 1, e;
+   if (!uploads)
+      uploads = 1;
    /* The 3x-wide pass is retained for Sharp scaling on wide 2D output. */
    bool sharp3 = opt_smooth == 0 && opt_display != 0 && gpu_wup_ok;
    bool crisp = gpu_up_ok && opt_smooth == 1 && opt_display != 0;
@@ -1289,7 +1319,7 @@ static void gpu_submit(void)
 
    if (!fast_flush)
       for (e = 0; e < uploads; e++)
-         GSPGPU_FlushDataCache(gpu_stage[e], 256 * GBA_H * 2);
+         GSPGPU_FlushDataCache(gpu_stage[stage_idx][e], 256 * GBA_H * 2);
 
    gpu_guard_step("waiting for the GPU");
    if (!gpu_frame_begin())
@@ -1307,7 +1337,7 @@ static void gpu_submit(void)
        * handed over: the GPU can execute stale-cache garbage and wedge
        * (first-frame freeze). */
       C3D_FrameSplit(GX_CMDLIST_FLUSH);
-      GX_DisplayTransfer((u32*)gpu_stage[e], GX_BUFFER_DIM(256, GBA_H),
+      GX_DisplayTransfer((u32*)gpu_stage[stage_idx][e], GX_BUFFER_DIM(256, GBA_H),
             (u32*)gpu_tex[e].data, GX_BUFFER_DIM(256, 256), TEX_FLAGS);
    }
    gpu_guard_step("drawing");
