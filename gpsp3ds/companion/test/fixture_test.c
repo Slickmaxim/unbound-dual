@@ -239,6 +239,21 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
   tap_id(CP_HIT_MAP);assert(S->ui.tab==PD_TAB_MAP);companion_draw(output);
   tap_id(CP_HIT_HOME);assert(companion_dashboard_open());companion_draw(output);
   assert(!companion_update(2));
+  if(f){
+   // During a battle animation (no controller waiting for input) the update
+   // must skip the full snapshot instead of reading the whole game state.
+   uint32_t off=S->game.cfg->battlerControllerFuncs-0x03000000;
+   uint8_t saved[16];memcpy(saved,iw+off,sizeof(saved));
+   memset(iw+off,0xFF,sizeof(saved)); // unmatched controllers -> PD_BATTLE_BUSY
+   S->snap.battleState=PD_BATTLE_BUSY;S->next=0;
+   int hp=S->snap.party[0].hp;
+   assert(!companion_update(10000000));
+   assert(S->snap.party[0].hp==hp&&S->next==10000000ULL+200000ULL);
+   memcpy(iw+off,saved,sizeof(saved));
+   S->snap.battleState=PD_BATTLE_ACTION;S->next=0;
+   companion_update(10000001); // full snapshot resumes once input is awaited
+   puts("Battle busy: snapshot skipped during battle animations");
+  }
   // Regression: a running VBlank counter and unrelated save data must
   // not redraw the party, but changes to HP/moves must remain visible.
   struct pd_snapshot changed=S->snap;

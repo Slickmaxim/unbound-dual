@@ -425,6 +425,15 @@ static bool visible_changed(const struct pd_snapshot *a, const struct pd_snapsho
 bool companion_update(uint64_t now){
     if(!supported)return false;
     if(now>=S->next){
+        // During a battle animation the game is not waiting for input: party
+        // HP/PP only sync at switch/faint/action points, so a full snapshot
+        // (and any redraw it triggers) would be wasted work in the middle of
+        // the visibility path. Peek at the controller state instead and defer.
+        if(S->snap.inBattle&&S->snap.battleState==PD_BATTLE_BUSY&&
+           pd_battle_state_read(S->game.cfg,S->read,S->ctx,NULL)==PD_BATTLE_BUSY){
+            S->next=now+(uint64_t)S->interval*1000;
+            return S->dirty;
+        }
         struct pd_snapshot snap;
         pd_snapshot_read(&snap,&S->game,S->read,S->ctx);
         if(visible_changed(&snap,&S->snap,S->ui.tab)){S->dirty=true;S->bag_list_only=false;}
@@ -522,7 +531,15 @@ void companion_draw(uint16_t*out){
 #else
     struct pd_canvas c;pd_canvas_init(&c,320,240,S->pixels);
     cp_ui_draw(&S->ui,&c,&S->game,&S->snap,S->item_notice);
-    for(int i=0;i<320*240;++i){uint32_t v=S->pixels[i];out[i]=((v>>19)<<11)|(((v>>10)&63)<<5)|((v>>3)&31);}
+    // Pack two 0x00RRGGBB pixels per iteration (same channel truncation as the
+    // per-pixel form): each 64-bit lane keeps its own 5/6/5-bit fields.
+    const uint32_t*px=S->pixels;
+    for(int i=0;i<320*240;i+=2){
+        uint64_t v=(uint64_t)px[i]|(uint64_t)px[i+1]<<32;
+        uint64_t packed=(((v>>19)&0x0000001F0000001FULL)<<11)|(((v>>10)&0x0000003F0000003FULL)<<5)|((v>>3)&0x0000001F0000001FULL);
+        uint32_t two=(uint32_t)packed|(uint32_t)(packed>>32)<<16;
+        memcpy(out+i,&two,sizeof(two));
+    }
 #endif
     S->dirty=S->bag_list_only=false;
 }

@@ -54,6 +54,17 @@ void pd_round_rect(struct pd_canvas* c, int x, int y, int w, int h, int r, uint3
     if (w <= 0 || h <= 0) return;
     if (r * 2 > w) r = w / 2;
     if (r * 2 > h) r = h / 2;
+    if (r <= 0) { pd_fill(c, x, y, w, h, color); return; }
+    // Corner rows mirror each other, and the rows between them have no inset:
+    // compute each inset once and fill the middle band in a single rectangle.
+    if (r <= 160) {
+        int ins[160];
+        for (int j = 0; j < r; j++) ins[j] = corner_inset(r, j);
+        for (int j = 0; j < r; j++) pd_fill(c, x + ins[j], y + j, w - 2 * ins[j], 1, color);
+        if (h - 2 * r > 0) pd_fill(c, x, y + r, w, h - 2 * r, color);
+        for (int j = 0; j < r; j++) pd_fill(c, x + ins[j], y + h - 1 - j, w - 2 * ins[j], 1, color);
+        return;
+    }
     for (int j = 0; j < h; j++) {
         int fromEdge = j < h - 1 - j ? j : h - 1 - j;
         int in = corner_inset(r, fromEdge);
@@ -119,10 +130,23 @@ static void round_rect_rows(struct pd_canvas* c, int x, int y, int w, int h, int
     if (r * 2 > h) r = h / 2;
     if (r0 < 0) r0 = 0;
     if (r1 > h) r1 = h;
-    for (int j = r0; j < r1; j++) {
-        int fromEdge = j < h - 1 - j ? j : h - 1 - j;
-        int in = corner_inset(r, fromEdge);
+    // Same shape as pd_round_rect: corner insets are mirrored, the middle band
+    // is inset-free, so consecutive middle rows become one fill.
+    int ins[160];
+    bool useTable = r > 0 && r <= 160;
+    if (useTable) for (int j = 0; j < r; j++) ins[j] = corner_inset(r, j);
+    int j = r0;
+    while (j < r1) {
+        int edge = j < h - 1 - j ? j : h - 1 - j;
+        if (edge >= r) {
+            int end = r1 < h - r ? r1 : h - r;
+            pd_fill(c, x, y + j, w, end - j, color);
+            j = end;
+            continue;
+        }
+        int in = useTable ? ins[edge] : corner_inset(r, edge);
         pd_fill(c, x + in, y + j, w - 2 * in, 1, color);
+        j++;
     }
 }
 

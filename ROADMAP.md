@@ -20,6 +20,7 @@ What's been reported, what's done, and what's next. Reports come from
 | slickmaxim | German interface language (`i18n/de.json`, Deutsch in Display → Interface language) with umlaut-safe menu and dialog rendering | ✅ host regression; console verified on Old 3DS |
 | slickmaxim | Z-A Megas: dedicated profile validation covers its SHA-1, live table pointers, 1314 species, 767 items and the 24-type chart | ✅ host test; console verified on Old 3DS (Thundercap Mt. map label, party, Trainer Card, MENU; `rom-id.bin` keeps the Z-A SHA) |
 | slickmaxim | The Z-A and ES name tables repeat "Fight" in type slot 18, which no species or move uses, so the summary listed a phantom `Fight 2x` weakness. Blank every type slot the data never references | ✅ host test; console verified on Old 3DS (Serperior shows only its five real weaknesses) |
+| slickmaxim | Battle frame drops: skip the companion snapshot and redraw while a battle animation runs (`PD_BATTLE_BUSY` peek instead of a full snapshot), pack two pixels per iteration when converting the bottom screen to RGB555, and fill a rounded rect's middle band in one rectangle instead of per-row fills with per-row square roots | 🧪 host fixtures (busy-skip covered in `companion-fixture-test`; PPM output unchanged); console profile retest pending |
 
 ## Released
 
