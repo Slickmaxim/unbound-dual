@@ -24,6 +24,8 @@ void ctrAddRect(u32 color, s16 x, s16 y, s16 u, s16 v, s16 w, s16 h);
 void ctrFlushBatch(void);
 void ctrStartFrame(void);
 void ctrEndFrame(void);
-void ctrFlushVertices(void);   /* svcFlushProcessDataCache on this frame's vertices */
+void ctrFlushVertices(void);   /* serialized kernel cache flush of this frame's vertices */
+void ctrFlushVerticesGsp(void);   /* GSPGPU_FlushDataCache on this frame's vertices (no-svchax fallback) */
+void flush_cache_locked(const void *p, u32 size);   /* 3ds/3ds_utils.c: lock-serialized kernel flush */
 
 #endif

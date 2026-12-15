@@ -662,10 +662,12 @@ static u64 t_blit_acc;
  * With kernel access (svchax) the same flush is a direct kernel call. */
 static bool fast_flush;
 
+extern void flush_cache_locked(const void *p, u32 size);   /* 3ds/3ds_utils.c */
+
 static void flush_gpu(const void *p, u32 size)
 {
    if (fast_flush)
-      svcFlushProcessDataCache(CUR_PROCESS_HANDLE, (u32)p, size);
+      flush_cache_locked(p, size);
    else
       GSPGPU_FlushDataCache(p, size);
 }
@@ -673,7 +675,7 @@ static void flush_gpu(const void *p, u32 size)
 static void flush_dsp(const void *p, u32 size)
 {
    if (fast_flush)
-      svcFlushProcessDataCache(CUR_PROCESS_HANDLE, (u32)p, size);
+      flush_cache_locked(p, size);
    else
       DSP_FlushDataCache(p, size);
 }
@@ -1070,7 +1072,7 @@ static bool gpu_init(void)
          C3D_FrameDrawOn(gpu_up[e]);
          C3D_RenderTargetClear(gpu_up[e], C3D_CLEAR_COLOR, 0, 0);
       }
-      C3D_FrameEnd(0);
+      C3D_FrameEnd(GX_CMDLIST_FLUSH);   /* flush before the GPU executes (see gpu_submit) */
    }
    return true;
 }
@@ -1131,7 +1133,12 @@ static bool gpu_frame_begin(void)
       if (++gpu_skip_run >= 90)
       {
          gpu_skip_run = 0;
-         gpu_unstick(0);
+         /* Never fake queue completions before the first frame went out:
+          * at startup the queue is legitimately busy with the init clears,
+          * and advancing its accounting early lets a later FrameBegin
+          * reuse the command buffer while the GPU is still reading it. */
+         if (gpu_sent)
+            gpu_unstick(0);
       }
       return false;
    }
@@ -1143,19 +1150,26 @@ static bool gpu_frame_begin(void)
 
 static void gpu_frame_end(void)
 {
-   if (fast_flush)
+   /* Flush what the CPU wrote this frame (the command list, including parts
+    * split off for texture transfers, and the vertices) before the GPU can
+    * execute it; GX_CMDLIST_FLUSH additionally flushes the final segment
+    * at submit. Serialization of the direct kernel flush is in
+    * flush_cache_locked (3ds/3ds_utils.c). */
+   u32 *buf, size, off;
+   GPUCMD_GetBuffer(&buf, &size, &off);
+   if (buf + off > gpu_cmd_start)
    {
-      /* flush only what the CPU wrote this frame: the command list (all of
-       * it, including parts split off for texture transfers) and vertices */
-      u32 *buf, size, off;
-      GPUCMD_GetBuffer(&buf, &size, &off);
-      if (buf + off > gpu_cmd_start)
-         svcFlushProcessDataCache(CUR_PROCESS_HANDLE, (u32)gpu_cmd_start, (u32)((buf + off) - gpu_cmd_start) * 4);
-      ctrFlushVertices();
-      C3D_FrameEnd(GX_CMDLIST_FLUSH);
+      u32 bytes = (u32)((buf + off) - gpu_cmd_start) * 4;
+      if (fast_flush)
+         flush_cache_locked(gpu_cmd_start, bytes);
+      else
+         GSPGPU_FlushDataCache(gpu_cmd_start, bytes);
    }
+   if (fast_flush)
+      ctrFlushVertices();
    else
-      C3D_FrameEnd(0);
+      ctrFlushVerticesGsp();
+   C3D_FrameEnd(GX_CMDLIST_FLUSH);
 }
 
 /* the GPU side of the 800px mode; call with the GPU idle */
@@ -1182,7 +1196,7 @@ static bool gpu_wide_init(void)
          C3D_FrameBegin(0);
          C3D_FrameDrawOn(gpu_wup);
          C3D_RenderTargetClear(gpu_wup, C3D_CLEAR_COLOR, 0, 0);
-         C3D_FrameEnd(0);
+         C3D_FrameEnd(GX_CMDLIST_FLUSH);   /* flush before the GPU executes (see gpu_submit) */
       }
    }
    return true;
@@ -1242,7 +1256,7 @@ static void gpu_stage_frame(const u16 *left, const u16 *right, unsigned pitch)
       for (y = 0; y < GBA_H; y++)
          memcpy(gpu_stage[e] + y * 256, src + y * pitch, GBA_W * 2);
       if (fast_flush)
-         svcFlushProcessDataCache(CUR_PROCESS_HANDLE, (u32)gpu_stage[e], 256 * GBA_H * 2);
+         flush_cache_locked(gpu_stage[e], 256 * GBA_H * 2);
    }
    gpu_staged_uploads = uploads;
 }
@@ -1279,8 +1293,16 @@ static void gpu_submit(void)
    gpu_sent++;
    if (opt_gpu_test != 2)
    for (e = 0; e < uploads; e++)
-      C3D_SyncDisplayTransfer((u32*)gpu_stage[e], GX_BUFFER_DIM(256, GBA_H),
+   {
+      /* Split with GX_CMDLIST_FLUSH so the GSP module flushes this segment
+       * before the GPU reads it. C3D_SyncDisplayTransfer splits with flags
+       * 0, and the FrameEnd flush below is too late for the part already
+       * handed over: the GPU can execute stale-cache garbage and wedge
+       * (first-frame freeze). */
+      C3D_FrameSplit(GX_CMDLIST_FLUSH);
+      GX_DisplayTransfer((u32*)gpu_stage[e], GX_BUFFER_DIM(256, GBA_H),
             (u32*)gpu_tex[e].data, GX_BUFFER_DIM(256, 256), TEX_FLAGS);
+   }
    gpu_guard_step("drawing");
    for (e = 0; e < eyes; e++)
    {
@@ -1404,11 +1426,20 @@ static void present_start(void)
    present_thr = threadCreate(present_main, NULL, 32 * 1024, prio > 0x18 ? prio - 1 : prio, -2, false);
 }
 
-/* wait until the hand-off thread is idle (before using the GPU directly) */
+/* wait until the hand-off thread is idle (before using the GPU directly).
+ * Bounded: if the present thread is wedged in a GSP call, spinning here
+ * forever would freeze the whole app; after ~200 ms, prod the GX queue
+ * once and proceed (the pending frame is lost, the game carries on). */
 static void present_idle(void)
 {
-   while (present_busy)
+   int waited = 0;
+   while (present_busy && waited < 1000)
+   {
       svcSleepThread(200000);
+      waited++;
+   }
+   if (present_busy)
+      gpu_unstick(0);
 }
 
 #define OV_FLAGS (GX_TRANSFER_FLIP_VERT(1) | GX_TRANSFER_OUT_TILED(1) | GX_TRANSFER_RAW_COPY(0) | \
@@ -1543,11 +1574,9 @@ static void frame_hook(const unsigned short *left, const unsigned short *right, 
    /* clean this core's cache for the buffers; the main core can't do it for us */
    if (fast_flush)
    {
-      svcFlushProcessDataCache(CUR_PROCESS_HANDLE,
-            (u32)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL), TOP_FB_BYTES);
+      flush_cache_locked(gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL), TOP_FB_BYTES);
       if (stereo_mode)
-         svcFlushProcessDataCache(CUR_PROCESS_HANDLE,
-               (u32)gfxGetFramebuffer(GFX_TOP, GFX_RIGHT, NULL, NULL), TOP_FB_BYTES);
+         flush_cache_locked(gfxGetFramebuffer(GFX_TOP, GFX_RIGHT, NULL, NULL), TOP_FB_BYTES);
    }
    hook_flush_us = (u32)((svcGetSystemTick() - t1) / (SYSCLOCK_ARM11 / 1000000));
    hook_blitted = true;
@@ -1599,7 +1628,10 @@ static void stereo_apply(void)
    if (gpu_ok && gpu_linked_wide != (wide_mode && GPU_ACTIVE))
    {
       present_idle();
-      gpu_unstick(SYSCLOCK_ARM11 / 10);
+      /* No fake queue interrupts here (gpu_unstick): at startup the queue
+       * may legitimately still be busy with the init clears, and forcing
+       * it "finished" lets the next FrameBegin reuse the command buffer
+       * under the GPU. gpu_link waits for the queue itself when relinking. */
       gpu_link(wide_mode && GPU_ACTIVE);
    }
    if (!want && video_thread_enabled)

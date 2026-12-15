@@ -4,6 +4,12 @@
 void ctr_invalidate_ICache(void);
 void ctr_flush_DCache(void);
 void ctr_flush_invalidate_cache(void);
+/* Serialized svcFlushProcessDataCache: concurrent kernel cache flushes from
+ * several threads/cores (dynarec SMC flush on the emulation thread, the
+ * core-2 renderer's staging flush, the present thread's command-list flush)
+ * deadlock inside the kernel, each flush waiting for the other core's
+ * acknowledgement. Every direct kernel flush goes through this lock. */
+void flush_cache_locked(const void *p, u32 size);
 
 extern __attribute((weak)) unsigned int __ctr_svchax;
 

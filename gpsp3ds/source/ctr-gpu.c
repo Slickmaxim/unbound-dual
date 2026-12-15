@@ -228,6 +228,12 @@ void ctrEndFrame(void) {
 
 void ctrFlushVertices(void) {
 	if (ctrNumVerts) {
-		svcFlushProcessDataCache(CUR_PROCESS_HANDLE, (u32) ctrVertexBuffer, ctrNumVerts * sizeof(struct ctrUIVertex));
+		flush_cache_locked(ctrVertexBuffer, ctrNumVerts * sizeof(struct ctrUIVertex));
+	}
+}
+
+void ctrFlushVerticesGsp(void) {
+	if (ctrNumVerts) {
+		GSPGPU_FlushDataCache(ctrVertexBuffer, ctrNumVerts * sizeof(struct ctrUIVertex));
 	}
 }
