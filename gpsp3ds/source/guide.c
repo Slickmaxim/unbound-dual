@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include "guide.h"
 #include "ui.h"
+#include "write_atomic.h"
 
 #define C_BG      UI_RGB(0x0E, 0x11, 0x17)
 #define C_BG2     UI_RGB(0x16, 0x1A, 0x23)
@@ -235,11 +236,12 @@ void guide_close(void)
 void guide_save_pos(void)
 {
    FILE *f;
+   char tmp[1024];
    if (!text || !g_pos[0]) return;
-   f = fopen(g_pos, "w");
+   f = atomic_tmp_open(g_pos, tmp, sizeof(tmp));
    if (!f) return;
    fprintf(f, "line=%d\nshown=%d\n", scroll_px / LINE_H, guide_shown ? 1 : 0);
-   fclose(f);
+   atomic_commit(f, g_pos, tmp);
 }
 
 static bool exists(const char *p)

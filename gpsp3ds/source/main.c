@@ -38,6 +38,8 @@
 #include "unzip.h"
 #include "guide.h"
 #include "update.h"
+#include "write_atomic.h"
+#include "update.h"
 #include "overlay.h"
 #ifdef CP_ENABLED
 #include "companion.h"
@@ -191,6 +193,7 @@ static bool frame_ready;
 static u8    *state_buf;
 static size_t state_size;
 static u32    sram_hash;
+static bool   sram_write_failed;   /* a flush failed; previous save kept, retry pending */
 static size_t sram_loaded;      /* size of the save file that was loaded (0 for .srm) */
 
 /* settings (saved in gpsp3d.cfg) */
@@ -563,12 +566,15 @@ static void config_load(void)
    fclose(f);
 }
 
+void prof_log_line(const char *line);   /* defined below (profile log) */
+
 static void config_save(void)
 {
    FILE *f;
+   char tmp[1024];
    mkdir("sdmc:/3ds", 0777);
    mkdir(APP_DIR, 0777);
-   f = fopen(CONFIG_PATH, "w");
+   f = atomic_tmp_open(CONFIG_PATH, tmp, sizeof(tmp));
    if (!f)
       return;
    fprintf(f, "last_dir=%s\nframe_skip=%d\nprofiler=%d\ncolor_style=%d\ncore2=%d\ndisplay=%d\ngpu=%d\n"
@@ -591,7 +597,8 @@ static void config_save(void)
    }
    /* the all-games 3D settings (a game with its own profile keeps them aside) */
    d3_write(f, d3_pergame ? &d3_global : &d3);
-   fclose(f);
+   if (!atomic_commit(f, CONFIG_PATH, tmp))
+      prof_log_line("config save failed (previous config kept)");
 }
 
 /* GPU freeze guard: before each risky GPU step its name is written to a
@@ -2105,7 +2112,6 @@ static void sram_flush(bool force)
    void  *p = retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
    size_t n = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
    u32    h;
-   FILE  *f;
    if (!game_loaded || !p || !n)
       return;
    h = hash_mem(p, n);
@@ -2115,12 +2121,18 @@ static void sram_flush(bool force)
       return;
    if (!sram_file_size(n))
       return;
-   f = fopen(save_path, "wb");
-   if (f)
+   /* Atomic replace: the old save stays intact if the write fails
+    * (full/removed card, power loss), and the hash only advances on a
+    * verified write so the next periodic flush retries. */
+   if (write_file_atomic(save_path, p, sram_file_size(n)))
    {
-      fwrite(p, 1, sram_file_size(n), f);
-      fclose(f);
       sram_hash = h;
+      sram_write_failed = false;
+   }
+   else if (!sram_write_failed)
+   {
+      sram_write_failed = true;
+      prof_log_line("save write failed (previous save kept); will retry");
    }
 }
 
@@ -2131,14 +2143,10 @@ static u8 state_known[10];
 
 static bool state_save(void)
 {
-   FILE *f;
    if (!state_buf || !retro_serialize(state_buf, state_size))
       return false;
-   f = fopen(state_path, "wb");
-   if (!f)
+   if (!write_file_atomic(state_path, state_buf, state_size))
       return false;
-   fwrite(state_buf, 1, state_size, f);
-   fclose(f);
    if (opt_slot >= 0 && opt_slot < 10)
       state_known[opt_slot] = 1;
    return true;
@@ -2919,17 +2927,17 @@ static void profile_load(void)
 
 static void profile_save(void)
 {
-   char p[600];
+   char p[600], tmp[1024];
    FILE *f;
    if (!d3_pergame || !rom_name[0])
       return;
    mkdir(APP_DIR "/games", 0777);
    profile_path(p, sizeof(p));
-   f = fopen(p, "w");
+   f = atomic_tmp_open(p, tmp, sizeof(tmp));
    if (!f)
       return;
    d3_write(f, &d3);
-   fclose(f);
+   atomic_commit(f, p, tmp);
 }
 
 /* on game unload: back to the all-games settings */

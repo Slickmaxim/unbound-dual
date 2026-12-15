@@ -21,4 +21,6 @@ for style in pokedaisy; do
     "$build/companion-german-rom-test"
     if [ -n "${UNBOUND_DE_ROM:-}" ]; then "$build/companion-de-rom-test" "$UNBOUND_DE_ROM" "$fixtures" "$build/shots"; fi
     "$build/companion-za-profile-test"
+    gcc -O2 -I"$root/../source" "$root/test/atomic_write_test.c" "$root/../source/write_atomic.c" -o "$build/atomic-write-test"
+    "$build/atomic-write-test"
 done
