@@ -2,15 +2,31 @@ name: Build Unbound Dual
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
 permissions:
   contents: read
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Checkout PokeDaisy test fixtures
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: lidor30/pokedaisy
+          path: pokedaisy-fixtures
+          sparse-checkout: |
+            app/src/test/resources/fixtures/
+          sparse-checkout-cone-mode: false
+      - name: Host tests (synthetic suite; ROM tests report SKIP without UNBOUND_*_ROM)
+        run: bash gpsp3ds/companion/test/run.sh pokedaisy-fixtures/app/src/test/resources/fixtures
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Build PokeDaisy only
         shell: bash
         run: |
@@ -18,21 +34,17 @@ jobs:
           make -C 3ds 3ds 2>&1 | tee build.log
       - name: Save build log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: pokedaisy-build-log
           path: build.log
           if-no-files-found: warn
-      - name: Verify CIA
-        run: python3 gpsp3ds/companion/test/verify_cia.py gpsp3ds/out
-      - name: Check licensing notices
-        run: |
-          for notice in LICENSE COPYING NOTICE THIRD_PARTY_NOTICES.md; do
-            test -s "gpsp3ds/out/$notice"
-          done
-      - uses: actions/upload-artifact@v4
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: unbound-dual
+          if-no-files-found: warn
           path: |
             gpsp3ds/out/unbound-dual.cia
             gpsp3ds/out/unbound-dual.3dsx
@@ -40,3 +52,12 @@ jobs:
             gpsp3ds/out/COPYING
             gpsp3ds/out/NOTICE
             gpsp3ds/out/THIRD_PARTY_NOTICES.md
+      - name: Verify CIA and 3DSX
+        run: |
+          python3 gpsp3ds/companion/test/verify_cia.py gpsp3ds/out
+          python3 -c "d=open('gpsp3ds/out/unbound-dual.3dsx','rb').read(4); assert d==b'3DSX', d"
+      - name: Check licensing notices
+        run: |
+          for notice in LICENSE COPYING NOTICE THIRD_PARTY_NOTICES.md; do
+            test -s "gpsp3ds/out/$notice"
+          done
