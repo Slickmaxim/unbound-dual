@@ -1093,11 +1093,13 @@ inline cpu_alert_type exec_arm_block_mem(u32 rn, u32 reglist, s32 &cycles_remain
                 (addr_mode == AddrPreDec)  ? endaddr : endaddr + 4;
   address &= ~3U;
 
-  // If sbit is set, change to user mode and back, so to write the user regs.
-  // However for LDM {PC} we restore CPSR from SPSR.
-  // TODO: implement CPSR restore, only USER mode is now implemented.
+  // S bit: STM always stores the user-mode bank; LDM stores the user bank
+  // only when PC is not in the list. LDM with PC in the list loads the
+  // current bank and restores CPSR from SPSR (exception return).
+  bool pc_in_list = (reglist >> 15) & 0x01;
+  bool user_regs = sbit && (mode == AccStore || !pc_in_list);
   u32 old_cpsr = reg[REG_CPSR];
-  if (sbit && (mode == AccStore || rn != REG_PC))
+  if (user_regs)
     set_cpu_mode(MODE_USER);
 
   // If base is in the reglist and writeback is enabled, the value of the
@@ -1128,8 +1130,18 @@ inline cpu_alert_type exec_arm_block_mem(u32 rn, u32 reglist, s32 &cycles_remain
   if (writeback && !writeback_first)
     reg[rn] = endaddr;
 
-  if (sbit && (mode == AccStore || rn != REG_PC))
+  if (user_regs)
     set_cpu_mode(cpu_modes[old_cpsr & 0xF]);
+
+  if (sbit && mode == AccLoad && pc_in_list &&
+      reg[CPU_MODE] != MODE_USER && reg[CPU_MODE] != MODE_SYSTEM)
+  {
+    /* Exception return: CPSR := SPSR. The caller's loop re-extracts the
+     * flags from CPSR and checks for pending interrupts before the next
+     * instruction, so no macro jump-out is needed (or possible) here. */
+    reg[REG_CPSR] = REG_SPSR(reg[CPU_MODE]);
+    set_cpu_mode(cpu_modes[reg[REG_CPSR] & 0xF]);
+  }
 
   return cpu_alert;
 }

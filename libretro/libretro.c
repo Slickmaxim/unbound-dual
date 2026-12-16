@@ -1490,7 +1490,18 @@ void retro_run(void)
    /* This runs just a frame */
    #ifdef HAVE_DYNAREC
    if (dynarec_enable)
+   {
       execute_arm_translate(execute_cycles);
+      if (dynarec_bad_pc)
+      {
+         /* Guest jumped somewhere with no translation (bad PC): run the
+          * rest of the frame on the interpreter instead of having
+          * branched through a null/~0 lookup result. */
+         dynarec_bad_pc = 0;
+         clear_gamepak_stickybits();
+         execute_arm(execute_cycles);
+      }
+   }
    else
    #endif
    {

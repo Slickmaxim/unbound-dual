@@ -1559,10 +1559,21 @@ static void trace_instruction(u32 pc, u32 mode)
     arm_block_memory_writeback_##writeback_type();                            \
   }                                                                           \
 
-#define arm_block_memory_writeback_post_store(writeback_type)                 \
-  arm_block_memory_writeback_##writeback_type()                               \
+/* For stores the written-back base value must be stored when Rn is in the
+ * register list (except when Rn is the first register stored, which keeps
+ * the original value), so apply the writeback before the loop in that
+ * case; the post-store writeback then must not run again. */
+#define arm_block_memory_writeback_pre_store(writeback_type)                  \
+  if(((reg_list >> rn) & 0x01) && (((1 << rn) - 1) & reg_list))               \
+  {                                                                           \
+    arm_block_memory_writeback_##writeback_type();                            \
+  }                                                                           \
 
-#define arm_block_memory_writeback_pre_store(writeback_type)
+#define arm_block_memory_writeback_post_store(writeback_type)                 \
+  if(!(((reg_list >> rn) & 0x01) && (((1 << rn) - 1) & reg_list)))            \
+  {                                                                           \
+    arm_block_memory_writeback_##writeback_type();                            \
+  }
 
 #define arm_block_memory(access_type, offset_type, writeback_type, s_bit)     \
 {                                                                             \
@@ -1925,7 +1936,8 @@ static void trace_instruction(u32 pc, u32 mode)
   thumb_generate_load_reg(reg_s0, REG_SAVE);                                  \
   generate_add_reg_reg_imm(reg_a0, reg_s0, (bit_count[reg_list] * 4), 0);     \
   thumb_generate_load_reg(reg_a1, REG_LR);                                    \
-  generate_store_call_u32_safe()
+  generate_store_call_u32();                                                  \
+  write32((pc + 2))
 
 #define thumb_block_memory_load()                                             \
   generate_load_call_u32();                                                   \

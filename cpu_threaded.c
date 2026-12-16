@@ -78,6 +78,7 @@ typedef struct
 } hashhdr_type;
 
 u32 rom_branch_hash[ROM_BRANCH_HASH_SIZE];
+volatile u32 dynarec_bad_pc;   /* set by arm_stub bad-PC exits; see cpu.h */
 
 typedef struct
 {
@@ -3499,6 +3500,16 @@ block_exit_type block_exits[MAX_EXITS];
 
 #define smc_write_thumb_no()                                                  \
 
+/* LDM/STM with the S bit need user-bank registers and CPSR<->SPSR
+ * semantics the dynarec does not implement (the interpreter does).
+ * Mark such blocks during the scan; translate_block_arm then declines
+ * them and the interpreter executes them instead. */
+#define arm_scan_check_sbit()                                                 \
+    if( ((opcode >> 25) & 7) == 4 && ((opcode >> 22) & 1) )                   \
+      block_sbit_found = true
+
+#define thumb_scan_check_sbit()
+
 #define scan_block(type, smc_write_op)                                        \
 {                                                                             \
   __label__ block_end;                                                        \
@@ -3508,6 +3519,7 @@ block_exit_type block_exits[MAX_EXITS];
     check_pc_region(block_end_pc);                                            \
     smc_write_##type##_##smc_write_op();                                      \
     type##_load_opcode();                                                     \
+    type##_scan_check_sbit();                                                 \
     type##_flag_status();                                                     \
                                                                               \
     if(type##_exit_point)                                                     \
@@ -3710,6 +3722,7 @@ bool translate_block_arm(u32 pc, bool ram_region)
   u8 *translation_cache_limit = NULL;
   s32 i;
   u32 flag_status;
+  bool block_sbit_found = false;
   generate_block_extra_vars_arm();
   arm_fix_pc();
   translate_vram_entry(arm);
@@ -3755,6 +3768,11 @@ bool translate_block_arm(u32 pc, bool ram_region)
     }
 #endif
   }
+
+  /* Blocks containing LDM/STM with the S bit are left to the interpreter
+   * (user-bank registers + CPSR restore are not implemented here). */
+  if (block_sbit_found)
+    return false;
 
   for(i = 0; i < block_exit_position; i++)
   {

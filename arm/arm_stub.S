@@ -219,11 +219,19 @@ defsymbl(arm_update_gba_##name)                                              ;\
   load_registers_arm()                    /* load ARM regs                 */;\
   call_c_function(block_lookup_address_arm)                                  ;\
   restore_flags()                                                            ;\
+  cmp r0, #0                                                                 ;\
+  beq bad_pc_saved_exit                                                      ;\
+  cmn r0, #1                                                                 ;\
+  beq bad_pc_saved_exit                                                      ;\
   bx r0                                   /* jump to new ARM block         */;\
 2:                                                                           ;\
   load_registers_thumb()                  /* load Thumb regs               */;\
   call_c_function(block_lookup_address_thumb)                                ;\
   restore_flags()                                                            ;\
+  cmp r0, #0                                                                 ;\
+  beq bad_pc_saved_exit                                                      ;\
+  cmn r0, #1                                                                 ;\
+  beq bad_pc_saved_exit                                                      ;\
   bx r0                                   /* jump to new ARM block         */;\
 .size arm_update_gba_##name, .-arm_update_gba_##name
 
@@ -261,12 +269,20 @@ defsymbl(arm_indirect_branch_arm)
   save_flags()
   call_c_function(block_lookup_address_arm)
   restore_flags()
+  cmp r0, #0
+  beq bad_pc_arm_exit
+  cmn r0, #1
+  beq bad_pc_arm_exit
   bx r0
 
 defsymbl(arm_indirect_branch_thumb)
   save_flags()
   call_c_function(block_lookup_address_thumb)
   restore_flags()
+  cmp r0, #0
+  beq bad_pc_thumb_exit
+  cmn r0, #1
+  beq bad_pc_thumb_exit
   bx r0
 
 defsymbl(arm_indirect_branch_dual_arm)
@@ -276,6 +292,10 @@ defsymbl(arm_indirect_branch_dual_arm)
   add r0, #2                              @ two LSB are cleared after
   call_c_function(block_lookup_address_arm)
   restore_flags()
+  cmp r0, #0
+  beq bad_pc_arm_exit
+  cmn r0, #1
+  beq bad_pc_arm_exit
   bx r0                                   @ keep executing arm code
 1:
   store_registers_arm()                   @ save out ARM registers
@@ -285,6 +305,10 @@ defsymbl(arm_indirect_branch_dual_arm)
   str r1, [reg_base, #REG_CPSR]           @ store flags
   call_c_function(block_lookup_address_thumb)
   restore_flags()
+  cmp r0, #0
+  beq bad_pc_thumb_exit
+  cmn r0, #1
+  beq bad_pc_thumb_exit
   bx r0       
 .size arm_indirect_branch_dual_arm, .-arm_indirect_branch_dual_arm
 
@@ -294,6 +318,10 @@ defsymbl(arm_indirect_branch_dual_thumb)
   beq 1f                                  @ if set going to ARM mode
   call_c_function(block_lookup_address_thumb)
   restore_flags()
+  cmp r0, #0
+  beq bad_pc_thumb_exit
+  cmn r0, #1
+  beq bad_pc_thumb_exit
   bx r0                                   @ keep executing thumb code
 1:
   store_registers_thumb()                 @ save out Thumb registers
@@ -304,6 +332,10 @@ defsymbl(arm_indirect_branch_dual_thumb)
   add r0, #2                              @ two LSB are cleared after
   call_c_function(block_lookup_address_arm)
   restore_flags()
+  cmp r0, #0
+  beq bad_pc_arm_exit
+  cmn r0, #1
+  beq bad_pc_arm_exit
   bx r0
 .size arm_indirect_branch_dual_thumb, .-arm_indirect_branch_dual_thumb
 
@@ -474,6 +506,23 @@ return_to_main:
   @ restore the saved regs and return
   ldmia sp!, { r4, r5, r6, r7, r8, r9, r10, r11, r12, lr }
   bx lr
+
+@ Lookup failed (bad guest PC: lookup returned NULL or ~0): park the
+@ dynarec and flag it for the caller, which runs the frame on the
+@ interpreter instead of branching into the void. The *_saved variant
+@ is for exits where the register save area is already current
+@ (update_gba / lookup_pc paths); the mode variants store first.
+bad_pc_arm_exit:
+  store_registers_arm()
+bad_pc_saved_exit:
+  ldr r1, =dynarec_bad_pc
+  mov r2, #1
+  str r2, [r1]
+  b return_to_main
+
+bad_pc_thumb_exit:
+  store_registers_thumb()
+  b bad_pc_saved_exit
 
 @ Prepares stores for external write function (align + zero extend value)
 #define store_align_8()   and r1, r1, #0xff
@@ -680,6 +729,10 @@ ext_io_store_u32_safe:
   save_flags()
   call_c_function(write_memory32)         @ Perform 32bit store
   restore_flags()
+  tst r0, #2                              @ CPU_ALERT_SMC set by the store?
+  beq 1f
+  call_c_function(flush_translation_cache_ram)
+1:
   bx lr                                   @ Return
 
 ext_store_iwram_u32_safe:
@@ -793,11 +846,19 @@ lookup_pc:
   beq 2f                                  @ if not lookup ARM
 
   call_c_function(block_lookup_address_thumb)
+  cmp r0, #0
+  beq bad_pc_saved_exit
+  cmn r0, #1
+  beq bad_pc_saved_exit
   load_registers_thumb()
   extract_flags()
   bx r0                                   @ jump to new Thumb block
 2:
   call_c_function(block_lookup_address_arm)
+  cmp r0, #0
+  beq bad_pc_saved_exit
+  cmn r0, #1
+  beq bad_pc_saved_exit
   load_registers_arm()
   extract_flags()
   bx r0                                   @ jump to new ARM block

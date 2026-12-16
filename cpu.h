@@ -184,6 +184,10 @@ void flush_translation_cache_rom(void);
 /* After a write over translated RAM code: drops only the 1 KB pages noted
  * with smc_note_write() where the dynarec supports it, else everything. */
 void flush_translation_cache_ram(void);
+/* Set by the indirect-branch stubs when a guest jump targets an address
+ * with no translation (bad PC): the dynarec exits to the caller, which
+ * runs the frame on the interpreter instead of branching to 0/~0. */
+extern volatile u32 dynarec_bad_pc;
 /* Drops all translated RAM code (cache full, reset, interpreted VRAM code). */
 void flush_translation_cache_ram_full(void);
 /* A write hit translated RAM code at this GBA address. */
