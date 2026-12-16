@@ -1,11 +1,17 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM CTRULIB=/opt/devkitpro/libctru
+export DEVKITPRO="${DEVKITPRO:-/opt/devkitpro}" DEVKITARM="${DEVKITARM:-/opt/devkitpro/devkitARM}" CTRULIB="${CTRULIB:-/opt/devkitpro/libctru}"
 export PATH="$DEVKITPRO/tools/bin:$DEVKITARM/bin:$PATH"
 # The mounted checkout belongs to the host user; this container is ephemeral.
-git config --global --add safe.directory "$PWD"
+# A linked worktree's .git file points at a host path that may not exist in
+# here, which makes even `git config` fail; that is fine (version falls back
+# to "unknown"), so never let it abort the build.
+git config --global --add safe.directory "$PWD" 2>/dev/null || true
 mkdir -p gpsp3ds/gen gpsp3ds/lib/lib gpsp3ds/out
+# The core objects live in the repo root; always rebuild them from clean so
+# a header change can never silently relink stale objects from another branch.
+make platform=ctr clean >/dev/null 2>&1 || true
 make platform=ctr PROFILE=1 -j"${JOBS:-$(nproc)}"
 cp gpsp_libretro_ctr.a gpsp3ds/lib/lib/libgpsp.a
 cd gpsp3ds

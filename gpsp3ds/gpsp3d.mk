@@ -52,7 +52,11 @@ LIBS     := $(filter-out -lctru -lm,$(CURL_LIBS)) $(LIBS)
 LIBDIRS  := $(PORTLIBS) $(LIBDIRS)
 $(info update check: libcurl)
 else
+ifneq ($(strip $(COMPANION_LIB)),)
+$(error libcurl is required for companion builds (pacman -S 3ds-curl): the update check must not silently fall back to unverified HTTPS)
+else
 $(info update check: no libcurl (pacman -S 3ds-curl), using the 3DS's own HTTPS)
+endif
 endif
 
 #---------------------------------------------------------------------------------
