@@ -47,3 +47,10 @@ tools/generate_cc_lut
 *.png:Zone.Identifier
 *.cache/
 .cache/
+
+# RAM dumps, test screenshots and emulator saves (never commit;
+# already-tracked files such as bios/open_gba_bios.bin are unaffected)
+*.bin
+*.ppm
+*.sram
+*.sav

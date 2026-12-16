@@ -6,7 +6,7 @@ export PATH="$DEVKITPRO/tools/bin:$DEVKITARM/bin:$PATH"
 # The mounted checkout belongs to the host user; this container is ephemeral.
 git config --global --add safe.directory "$PWD"
 mkdir -p gpsp3ds/gen gpsp3ds/lib/lib gpsp3ds/out
-make platform=ctr PROFILE=1 -j4
+make platform=ctr PROFILE=1 -j"${JOBS:-$(nproc)}"
 cp gpsp_libretro_ctr.a gpsp3ds/lib/lib/libgpsp.a
 cd gpsp3ds
 companion_icon=res/unbound-dual-hoopa-icon.png
@@ -16,10 +16,10 @@ for style in pokedaisy; do
     native=OFF
     [ "$style" != native ] || native=ON
     cmake -S companion -B companion/build-$style -DCMAKE_TOOLCHAIN_FILE=/repo/gpsp3ds/companion/toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DCOMPANION_NATIVE=$native
-    cmake --build companion/build-$style -j4
+    cmake --build companion/build-$style -j"${JOBS:-$(nproc)}"
     cp companion/build-$style/libcompanion.a lib/lib/libcompanion-$style.a
     rm -f unbound-dual.smdh
-    make -f gpsp3d.mk CORE=.. BUILD=build-$style TARGET=unbound-dual COMPANION_LIB=companion-$style APP_TITLE="Unbound Dual" APP_DESCRIPTION="Unbound Dual v0.2.1 UI Audit preview" ICON="$companion_icon" -j4
+    make -f gpsp3d.mk CORE=.. BUILD=build-$style TARGET=unbound-dual COMPANION_LIB=companion-$style APP_TITLE="Unbound Dual" APP_DESCRIPTION="Unbound Dual v0.2.1 UI Audit preview" ICON="$companion_icon" -j"${JOBS:-$(nproc)}"
     cp unbound-dual.3dsx out/
 done
 

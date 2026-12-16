@@ -19,7 +19,12 @@ for style in pokedaisy; do
     "$build/companion-bag-refresh-test"
     "$build/companion-type-table-test"
     "$build/companion-german-rom-test"
-    if [ -n "${UNBOUND_DE_ROM:-}" ]; then "$build/companion-de-rom-test" "$UNBOUND_DE_ROM" "$fixtures" "$build/shots"; fi
+    # ROM-dependent tests: run when the ROM is provided, else say so loudly
+    # instead of silently passing. ES accepts any supported ES build or the
+    # English Z-A build; DE and RU need their exact ROMs.
+    if [ -n "${UNBOUND_ES_ROM:-}" ]; then mkdir -p "$build/es-cache"; "$build/companion-spanish-test" "$UNBOUND_ES_ROM" "$fixtures" "$build/es-cache"; else echo "SKIP companion-spanish-test (set UNBOUND_ES_ROM)"; fi
+    if [ -n "${UNBOUND_RU_ROM:-}" ]; then mkdir -p "$build/ru-cache"; "$build/companion-russian-test" "$UNBOUND_RU_ROM" "$fixtures" "$build/ru-cache"; else echo "SKIP companion-russian-test (set UNBOUND_RU_ROM)"; fi
+    if [ -n "${UNBOUND_DE_ROM:-}" ]; then "$build/companion-de-rom-test" "$UNBOUND_DE_ROM" "$fixtures" "$build/shots"; else echo "SKIP companion-de-rom-test (set UNBOUND_DE_ROM)"; fi
     "$build/companion-za-profile-test"
     gcc -O2 -I"$root/../source" "$root/test/atomic_write_test.c" "$root/../source/write_atomic.c" -o "$build/atomic-write-test"
     "$build/atomic-write-test"
