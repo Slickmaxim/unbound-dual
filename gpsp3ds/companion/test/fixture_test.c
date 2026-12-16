@@ -234,7 +234,7 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
    struct pd_hit hit=S->ui.hits[i];
    assert(hit.y<163 || hit.y>=201 || hit.x+hit.w<=215);
   }
-  tap_id(CP_HIT_DEX);assert(S->ui.tab==PD_TAB_DEX);companion_draw(output);
+  tap_id(CP_HIT_DEX);assert(S->ui.tab==PD_TAB_DEX);companion_draw(output);if(!f)image(argv[2],"dex");
   tap_id(CP_HIT_HOME);assert(companion_dashboard_open());companion_draw(output);
   tap_id(CP_HIT_MAP);assert(S->ui.tab==PD_TAB_MAP);companion_draw(output);
   tap_id(CP_HIT_HOME);assert(companion_dashboard_open());companion_draw(output);

@@ -11,6 +11,7 @@ for style in pokedaisy; do
     cmake --build "$build" -j4
     mkdir -p "$build/shots"
     "$build/companion-fixture-test" "$fixtures" "$build/shots"
+    (cd "$build/shots" && sha1sum -c "$root/test/golden-shots.sha1")
     "$build/companion-adapter-test" "$build/synthetic-map.gba"
     "$build/companion-filter-test"
     "$build/companion-localization-test"
