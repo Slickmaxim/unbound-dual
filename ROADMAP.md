@@ -1,7 +1,7 @@
 # gpSP 3D roadmap
 
 What's been reported, what's done, and what's next. Reports come from
-[Issues](../../issues), the Reddit thread and Discord. Status as of v0.1.7 (updated Nov 8).
+[Issues](../../issues), the Reddit thread and Discord. Status as of v0.1.7 (updated Dec 16, 2026; the Local Unbound Dual work table below is current, the older sections are the upstream gpSP 3D history).
 
 **Status key:** ✅ done · 🧪 done, needs testing on real hardware · 🔧 next up · 📋 planned · 💤 later / big project
 

@@ -6,14 +6,14 @@
 
 Unbound Dual запускає Pokémon Unbound на верхньому екрані Nintendo 3DS через gpSP 3D. На сенсорному екрані інтерфейс на основі PokeDaisy показує команду, Cube, карту Borrius і картку тренера. Основна ціль — Old 3DS у 2D. На консолі гра працює з окремим файлом `.gba` власника. Атрибуція та ліцензії описані в [NOTICE](NOTICE) і [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## Стан на 29 листопада 2026
+## Стан на 16 грудня 2026
 
 | Де | Стан |
 | --- | --- |
 | GitHub | [Slickmaxim/unbound-dual](https://github.com/Slickmaxim/unbound-dual), базовий публічний реліз [v0.2.1](https://github.com/Slickmaxim/unbound-dual/releases/tag/v0.2.1). |
-| Робоча копія WSL | `/home/slickmaxim/unbound-dual-v0.2.1`, гілка `feature/dual-screen-branding`. Останній коміт коду `62c7673`. Зміни після релізу в цій локальній гілці. |
-| Тестова збірка | `/home/slickmaxim/unbound-dual-battle-cube-preview/`, файли `unbound-dual.cia` і `unbound-dual.3dsx`. Позначка в меню **System → Version** — `Unbound Dual v0.2.1 Battle Cube preview`. |
-| Ідентифікатор CIA | Title ID `000400000BAC8200`, версія пакета `0.1.9`. Номер застосунку `0.2.1` використовується перевіркою оновлень. |
+| Робоча копія WSL | `/home/slickmaxim/unbound-dual-v0.2.1`, гілка `feature/dual-screen-branding`. Останній коміт коду `a0d1ff7` (дивись `git log`). Зміни після релізу в цій локальній гілці. |
+| Тестова збірка | `gpsp3ds/out/unbound-dual.cia` і `unbound-dual.3dsx` (поточна локальна збірка). Позначка в меню **System → Version** — `Unbound Dual v0.2.1 UI Audit preview`. |
+| Ідентифікатор CIA | Title ID `000400000BAC8200`, версія пакета `0.2.0` (TMD `32`). Номер застосунку `0.2.1` використовується перевіркою оновлень. |
 
 - **Реліз v0.2.1** підтримує англійський Unbound 2.1.1.1, три іспанські ROM, німецький порт 2.1.1.1 і російський патч P.E. Мова меню English / Español / Deutsch / Русский налаштовується окремо. Є save states, fast forward 2×/3×/4×, встановлення оновлень із GitHub і використання підтримуваних предметів поза боєм. Зміна мови та робота перекладів підтверджені користувачем на консолі.
 - **У локальній збірці** вкладка називається **Cube / Cubo / Куб** залежно від ROM. Додано перемикач **Speed → Show FPS**, іконку Hoopa, банер зі скриншотами та точний профіль для англійського `Unbound_z-a.gba`. Список підтримуваних SHA-1 є в [README.md](README.md#installation).

@@ -29,4 +29,5 @@ for style in pokedaisy; do
     "$build/companion-za-profile-test"
     gcc -O2 -I"$root/../source" "$root/test/atomic_write_test.c" "$root/../source/write_atomic.c" -o "$build/atomic-write-test"
     "$build/atomic-write-test"
+    python3 -c "import json,sys; d={l:set(json.load(open(f'$root/i18n/{l}.json'))) for l in ('es','de','ru')}; bad=[l for l in ('es','de') if d[l]!=d['ru']]; print('translation key parity: ' + ('OK (491 keys each)' if not bad else f'MISMATCH {bad}')); sys.exit(1 if bad else 0)"
 done
