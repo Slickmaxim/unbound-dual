@@ -743,10 +743,10 @@ static uint32_t hash_bytes(uint32_t h, const void* p, size_t n) {
 // pixels, so a redraw for something else (a tab press, the clock) copies them instead of scaling the screen again - on a
 // 3DS the scale took most of a frame.
 static uint32_t cards_key(const struct pd_canvas* c, const struct pd_game* g, const struct pd_party_art* art, const struct window_at* at,
-                          const struct card_scale* k, const struct pd_snapshot* s, int selected) {
+                          const struct card_scale* k, const struct pd_snapshot* s, int selected, bool cards) {
     uint32_t h = 2166136261u;
     const void* ptrs[4] = { c->px, g, art, pd_cur };
-    int ints[10] = { c->w, c->h, c->cx0, c->cy0, c->cx1, c->cy1, selected, s->partyCount, (int) pd_rom_id(g), ud_language_get() };
+    int ints[12] = { c->w, c->h, c->cx0, c->cy0, c->cx1, c->cy1, selected, s->partyCount, (int) pd_rom_id(g), ud_language_get(), cards ? 1 : 0, pd_dark ? 1 : 0 };
     h = hash_bytes(h, ptrs, sizeof(ptrs));
     h = hash_bytes(h, ints, sizeof(ints));
     h = hash_bytes(h, k, sizeof(*k));
@@ -767,8 +767,8 @@ static bool draw_cards(struct pd_canvas* c, const struct pd_game* g, const struc
     struct pd_canvas screen;
     bool up = k->num != k->den;
     // The scaled party screen as last drawn: copied when nothing it shows has changed.
-    bool cache = false; // Dirty rendering in the host replaces this full-screen cache.
-    uint32_t key = cache ? cards_key(c, g, art, at, k, s, selected) : 0;
+    bool cache = true;
+    uint32_t key = cache ? cards_key(c, g, art, at, k, s, selected, cards) : 0;
     if (cache && keptOk && key == keptKey) {
         memcpy(c->px, kept, (size_t) c->w * c->h * sizeof(*kept));
         return true;

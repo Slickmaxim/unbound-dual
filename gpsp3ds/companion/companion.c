@@ -44,6 +44,7 @@ static struct state {
     void *ctx;
     uint64_t next;
     unsigned interval;
+    unsigned fast_streak;   /* consecutive fast updates (interval recovery) */
     bool dirty, bag_list_only, item_profile, tm_profile, battle_profile;
     struct battle_cube battle_cube;
     uint32_t target_personality[PD_PARTY_SIZE];
@@ -396,7 +397,18 @@ void companion_dashboard_clock(int hour,int minute)
 bool companion_bag_open(void){return supported&&S&&S->ui.tab==PD_TAB_BAG;}
 unsigned companion_interval_ms(void){return S?S->interval:1000;}
 size_t companion_memory(void){return cp_memory_used();}
-void companion_feedback(unsigned us){if(S&&us>3000&&S->interval<1000)S->interval=S->interval<500?500:1000;}
+void companion_feedback(unsigned us){
+    if(!S)return;
+    if(us>3000){
+        S->fast_streak=0;
+        if(S->interval<1000)S->interval=S->interval<500?500:1000;
+    }else if(++S->fast_streak>=8){
+        /* Sustained fast updates: recover toward the starting interval
+         * instead of staying slow for the rest of the session. */
+        S->fast_streak=0;
+        if(S->interval>200)S->interval=S->interval>500?500:200;
+    }
+}
 // Compare only data used by the current tab. VBlank counters, play time,
 // battle bookkeeping and guide flags must not invalidate an unchanged page.
 static bool visible_changed(const struct pd_snapshot *a, const struct pd_snapshot *b, enum pd_tab tab) {
@@ -422,6 +434,34 @@ static bool visible_changed(const struct pd_snapshot *a, const struct pd_snapsho
         a->mapGroup!=b->mapGroup || a->mapNum!=b->mapNum || a->mapW!=b->mapW || a->mapH!=b->mapH ||
         a->mapType!=b->mapType || a->gender!=b->gender;
 }
+/* Sections each tab actually displays (party/battle are always read).
+ * The first snapshot after load is full, so skipped sections hold real
+ * data; a tab switch forces an immediate read (companion_touch). */
+static unsigned snap_mask_for_tab(enum pd_tab tab){
+    switch(tab){
+        case PD_TAB_PARTY: return 0;
+        case PD_TAB_BAG: return PD_SNAP_BAG|PD_SNAP_FLAGS;
+        case PD_TAB_DEX: return PD_SNAP_DEX;
+        case PD_TAB_CARD: return PD_SNAP_CARD|PD_SNAP_DEX|PD_SNAP_MAP;
+        case PD_TAB_MAP: return PD_SNAP_MAP|PD_SNAP_LAYOUT|PD_SNAP_FLAGS;
+        case PD_TAB_DASHBOARD: return PD_SNAP_MAP|PD_SNAP_DEX;
+        case PD_TAB_GUIDE: return PD_SNAP_MAP|PD_SNAP_FLAGS;
+        case PD_TAB_ACHIEVEMENTS: return PD_SNAP_CARD;
+        default: return PD_SNAP_ALL;
+    }
+}
+
+/* Sections the masked read skipped keep their previous values, so a tab
+ * switch never flashes zeros and untouched data stays comparable. */
+static void snap_restore_skipped(struct pd_snapshot* dst, const struct pd_snapshot* src, unsigned mask){
+    if(!(mask&PD_SNAP_BAG)){dst->bagOk=src->bagOk;memcpy(dst->bag,src->bag,sizeof(dst->bag));}
+    if(!(mask&PD_SNAP_DEX)){dst->dexOk=src->dexOk;dst->dexNational=src->dexNational;dst->dexStray=src->dexStray;dst->dexCount=src->dexCount;memcpy(dst->dexSeen,src->dexSeen,sizeof(dst->dexSeen));memcpy(dst->dexCaught,src->dexCaught,sizeof(dst->dexCaught));}
+    if(!(mask&PD_SNAP_CARD)){dst->cardOk=src->cardOk;memcpy(dst->achievements,src->achievements,sizeof(dst->achievements));dst->achievementsOn=src->achievementsOn;dst->frontierRecordHigh=src->frontierRecordHigh;memcpy(dst->cardFlags,src->cardFlags,sizeof(dst->cardFlags));memcpy(dst->cardVars,src->cardVars,sizeof(dst->cardVars));dst->cardMagic=src->cardMagic;memcpy(dst->playerName,src->playerName,sizeof(dst->playerName));dst->trainerId=src->trainerId;dst->playHours=src->playHours;dst->playMinutes=src->playMinutes;memcpy(dst->gameStats,src->gameStats,sizeof(dst->gameStats));memcpy(dst->museumWinners,src->museumWinners,sizeof(dst->museumWinners));dst->battlePoints=src->battlePoints;}
+    if(!(mask&PD_SNAP_MAP)){dst->mapsec=src->mapsec;dst->posOk=src->posOk;dst->x=src->x;dst->y=src->y;dst->mapGroup=src->mapGroup;dst->mapNum=src->mapNum;dst->gender=src->gender;dst->hour=src->hour;}
+    if(!(mask&PD_SNAP_LAYOUT)){dst->mapW=src->mapW;dst->mapH=src->mapH;dst->mapType=src->mapType;}
+    if(!(mask&PD_SNAP_FLAGS)){dst->flagsOk=src->flagsOk;memcpy(dst->flags,src->flags,sizeof(dst->flags));memcpy(dst->vars,src->vars,sizeof(dst->vars));memcpy(dst->bankFlags,src->bankFlags,sizeof(dst->bankFlags));memcpy(dst->bankVars,src->bankVars,sizeof(dst->bankVars));}
+}
+
 bool companion_update(uint64_t now){
     if(!supported)return false;
     if(now>=S->next){
@@ -435,7 +475,9 @@ bool companion_update(uint64_t now){
             return S->dirty;
         }
         struct pd_snapshot snap;
-        pd_snapshot_read(&snap,&S->game,S->read,S->ctx);
+        unsigned mask=S->snap.valid?snap_mask_for_tab(S->ui.tab):PD_SNAP_ALL;
+        pd_snapshot_read_masked(&snap,&S->game,S->read,S->ctx,mask);
+        if(mask!=PD_SNAP_ALL)snap_restore_skipped(&snap,&S->snap,mask);
         if(visible_changed(&snap,&S->snap,S->ui.tab)){S->dirty=true;S->bag_list_only=false;}
         S->snap=snap;
         S->next=now+(uint64_t)S->interval*1000;
@@ -587,7 +629,9 @@ bool companion_touch(int phase,int x,int y){
 #endif
     int previous_id=S->ui.pressedId, previous_y=S->ui.touchLastY;
     int previous_scroll=S->ui.bagScroll;
+    enum pd_tab previous_tab=S->ui.tab;
     bool menu=cp_ui_touch(&S->ui,phase,x,y);
+    if(S->ui.tab!=previous_tab)S->next=0;   /* read the new tab's sections now */
     if(phase==2) item_touch_action();
 #ifdef COMPANION_NATIVE
     if(phase==1 && S->ui.dragging && S->ui.tab==PD_TAB_BAG) {

@@ -453,7 +453,7 @@ static void decode_battle_mon(const uint8_t* raw, const struct pd_battle_layout*
 }
 
 static void read_save_fields(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn read, void* ctx,
-                             uint32_t sb1, uint32_t sb2);
+                             uint32_t sb1, uint32_t sb2, unsigned mask);
 static void read_foes(struct pd_snapshot* s, const struct pd_config* cfg, pd_read_fn read, void* ctx, int foeBattler);
 
 static bool read_u32(pd_read_fn read, void* ctx, uint32_t addr, uint32_t* out) {
@@ -548,7 +548,8 @@ enum pd_battle_state pd_battle_state_read(const struct pd_config* cfg, pd_read_f
     return PD_BATTLE_BUSY;
 }
 
-void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn read, void* ctx) {
+void pd_snapshot_read_masked(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn read, void* ctx, unsigned mask)
+{
     memset(s, 0, sizeof(*s));
     s->cfg = g->cfg;
     s->hour = -1;
@@ -610,8 +611,10 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
 
     // --- location ---
     uint8_t sec[2] = { 0, 0 };
-    read(ctx, cfg->mapHeader + MAP_HEADER_MAPSEC_OFF, sec, cfg->mapSecWide ? 2 : 1);
-    s->mapsec = cfg->mapSecWide ? u16(sec) : sec[0];
+    if (mask & PD_SNAP_MAP) {
+      read(ctx, cfg->mapHeader + MAP_HEADER_MAPSEC_OFF, sec, cfg->mapSecWide ? 2 : 1);
+      s->mapsec = cfg->mapSecWide ? u16(sec) : sec[0];
+    }
 
     // --- money: SaveBlock1.money XOR SaveBlock2.encryptionKey ---
     uint32_t sb1 = 0, sb2 = 0, money = 0, key = 0;
@@ -623,6 +626,7 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
     }
 
     // --- bag: quantities XOR the key's low half (readNativeBag); Quetzal's / Elite Redux's bags of their own ---
+    if (mask & PD_SNAP_BAG) {
     if (in_ram(sb1) && cfg->itemFlagsOff) read_item_flags(s, cfg, read, ctx, sb1);
     if (in_ram(sb1) && in_ram(sb2) && cfg->bag3Off) read_bag3(s, cfg, read, ctx, sb1, sb2);
     uint8_t pockets[PD_BAG_POCKETS_MAX * 8];
@@ -646,16 +650,17 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
             }
         }
     }
+    }
 
     bool saveOk = haveKey && in_ram(sb1);
     s->gender = -1;
-    if (saveOk) read_save_fields(s, g, read, ctx, sb1, sb2);
+    if (saveOk) read_save_fields(s, g, read, ctx, sb1, sb2, mask);
 
     // --- the map: gMapHeader's layout size and type ---
     uint32_t layout = 0, w = 0, h = 0;
     uint8_t type = 0;
     // (The layout lives in the ROM: the host's read serves ROM addresses too.)
-    if (read_u32(read, ctx, cfg->mapHeader, &layout) && (in_ram(layout) || (layout >= 0x08000000 && layout < 0x0A000000)) &&
+    if ((mask & PD_SNAP_LAYOUT) && read_u32(read, ctx, cfg->mapHeader, &layout) && (in_ram(layout) || (layout >= 0x08000000 && layout < 0x0A000000)) &&
         read_u32(read, ctx, layout, &w) &&
         read_u32(read, ctx, layout + 4, &h) && w >= 1 && w <= 1024 && h >= 1 && h <= 1024 &&
         read(ctx, cfg->mapHeader + MAP_HEADER_MAP_TYPE_OFF, &type, 1)) {
@@ -663,6 +668,11 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
         s->mapH = (int) h;
         s->mapType = type;
     }
+}
+
+void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn read, void* ctx)
+{
+  pd_snapshot_read_masked(s, g, read, ctx, PD_SNAP_ALL);
 }
 
 // The save's own fields: position, gender, the POKéDEX's flags, event flags
@@ -716,10 +726,10 @@ static void read_card_fields(struct pd_snapshot* s, const struct pd_config* cfg,
 }
 
 static void read_save_fields(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn read, void* ctx,
-                             uint32_t sb1, uint32_t sb2) {
+                             uint32_t sb1, uint32_t sb2, unsigned mask) {
     const struct pd_config* cfg = g->cfg;
     uint8_t pos[6];
-    if (read(ctx, sb1, pos, sizeof(pos))) {
+    if ((mask & PD_SNAP_MAP) && read(ctx, sb1, pos, sizeof(pos))) {
         s->posOk = true;
         s->x = u16(pos);
         s->y = u16(pos + 2);
@@ -727,7 +737,7 @@ static void read_save_fields(struct pd_snapshot* s, const struct pd_game* g, pd_
         s->mapNum = pos[5];
     }
     uint8_t gender = 0xFF;
-    if (read(ctx, sb2 + SAVEBLOCK2_GENDER_OFF, &gender, 1)) s->gender = gender <= 1 ? gender : -1;
+    if ((mask & PD_SNAP_MAP) && read(ctx, sb2 + SAVEBLOCK2_GENDER_OFF, &gender, 1)) s->gender = gender <= 1 ? gender : -1;
 
     // The seen / caught bit arrays (the app's readPokedexState): where there are anti-cheat copies of
     // seen, a bit only counts if every copy agrees, and caught needs seen too. Kept by national number.
@@ -735,7 +745,7 @@ static void read_save_fields(struct pd_snapshot* s, const struct pd_game* g, pd_
     // regions' arrays or (Alpha 0.8.4) a level of 2 or more.
     uint8_t magic = 0;
     int count = cfg->nationalCount;
-    if (cfg->dexBlock && cfg->dexBytes && cfg->dexBytes <= PD_DEX_BYTES && count >= 1 && count <= PD_DEX_BYTES * 8 &&
+    if ((mask & PD_SNAP_DEX) && cfg->dexBlock && cfg->dexBytes && cfg->dexBytes <= PD_DEX_BYTES && count >= 1 && count <= PD_DEX_BYTES * 8 &&
         (!cfg->dexBySpecies || (g->rom && pd_dex_available(g)))) {
         uint8_t seen[PD_DEX_BYTES * 4], owned[PD_DEX_BYTES], copy[2][PD_DEX_BYTES], region[PD_DEX_BYTES];
         uint32_t base = cfg->dexBlock == PD_DEX_SB1 ? sb1 : cfg->dexBlock == PD_DEX_SB2 ? sb2 : 0;
@@ -790,9 +800,9 @@ static void read_save_fields(struct pd_snapshot* s, const struct pd_game* g, pd_
         }
     }
 
-    if (cfg->cardStyle) read_card_fields(s, cfg, read, ctx, sb1, sb2);
+    if ((mask & PD_SNAP_CARD) && cfg->cardStyle) read_card_fields(s, cfg, read, ctx, sb1, sb2);
 
-    if (cfg->flagBytes && cfg->flagBytes <= PD_FLAG_BYTES && read(ctx, sb1 + cfg->flagsOff, s->flags, cfg->flagBytes)) {
+    if ((mask & PD_SNAP_FLAGS) && cfg->flagBytes && cfg->flagBytes <= PD_FLAG_BYTES && read(ctx, sb1 + cfg->flagsOff, s->flags, cfg->flagBytes)) {
         uint8_t vars[PD_VAR_COUNT * 2];
         if (read(ctx, sb1 + cfg->varsOff, vars, sizeof(vars))) {
             s->flagsOk = true;
@@ -808,7 +818,7 @@ static void read_save_fields(struct pd_snapshot* s, const struct pd_game* g, pd_
     }
     s->hour = -1;
     uint8_t hour;
-    if (cfg->nightWild && read(ctx, cfg->nightWild->hourAddr, &hour, 1)) s->hour = (int8_t) hour;
+    if ((mask & PD_SNAP_MAP) && cfg->nightWild && read(ctx, cfg->nightWild->hourAddr, &hour, 1)) s->hour = (int8_t) hour;
 }
 
 bool pd_flag(const struct pd_snapshot* s, int flag) {

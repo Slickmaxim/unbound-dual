@@ -178,6 +178,18 @@ bool pd_dex_caught(const struct pd_snapshot* s, int national);
 bool pd_bag_has(const struct pd_snapshot* s, int item);
 
 void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn read, void* ctx);
+/* Section bits for pd_snapshot_read_masked: party/battle/frame are always
+ * read; these gate the optional blocks. Skipped sections stay zeroed in
+ * the output (callers that need continuity restore them from the previous
+ * snapshot; companion_update does, and forces a full read on tab switch). */
+#define PD_SNAP_BAG     0x02u
+#define PD_SNAP_DEX     0x04u
+#define PD_SNAP_CARD    0x08u
+#define PD_SNAP_MAP     0x10u   /* mapsec + position + gender + hour (RAM reads) */
+#define PD_SNAP_LAYOUT  0x20u   /* map layout w/h/type (ROM reads) */
+#define PD_SNAP_FLAGS   0x40u
+#define PD_SNAP_ALL     0xFFFFFFFFu
+void pd_snapshot_read_masked(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn read, void* ctx, unsigned mask);
 // readNativeBattleInputFast: what the battle waits for, and from which battler. PD_BATTLE_NONE outside a battle or
 // where the handlers aren't known.
 enum pd_battle_state pd_battle_state_read(const struct pd_config* cfg, pd_read_fn read, void* ctx, int* battler);
