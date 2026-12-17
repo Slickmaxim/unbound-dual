@@ -114,6 +114,46 @@ static void frame(struct pd_canvas* c, int x, int y, int w, int h) {
 // The page scaled to the view, each canvas pixel its nearest map pixel.
 static void draw_page(struct pd_canvas* c, const uint32_t* px) {
     static int col[1024];
+    // The scaled page as last drawn: copied when the same page is scaled to the
+    // same view again (a redraw for the cursor, the head or a button instead
+    // of scaling the whole map per pixel). The copy is origin-free: the blit
+    // below lands it at the current view origin through the canvas clip. The
+    // buffer is static (the companion frees its tracked allocations on close)
+    // and the key carries the ROM load id, which changes on every reload, so
+    // a reused art pointer after a reload cannot hit stale pixels.
+    static uint32_t page_cache[320 * 208];
+    static const uint32_t* cache_px;
+    static unsigned cache_rom;
+    static int cache_map_w, cache_l, cache_t, cache_r, cache_b, cache_w, cache_h;
+    static bool cache_ok;
+    unsigned rom = lastGame ? pd_rom_id(lastGame) : 0;
+    bool cacheable = view.w >= 1 && view.h >= 1 && view.w <= 320 && view.h <= 208 && view.w < 1024 && mapW > 0;
+    bool hit = cacheable && cache_ok && cache_px == px && cache_rom == rom && cache_map_w == mapW &&
+               cache_l == crop.l && cache_t == crop.t && cache_r == crop.r && cache_b == crop.b &&
+               cache_w == view.w && cache_h == view.h;
+    if (!hit && cacheable) {
+        for (int x = 0; x < view.w; x++) col[x] = crop.l + x * (crop.r - crop.l) / view.w;
+        for (int y = 0; y < view.h; y++) {
+            const uint32_t* src = px + (crop.t + y * (crop.b - crop.t) / view.h) * mapW;
+            uint32_t* dst = page_cache + y * view.w;
+            for (int x = 0; x < view.w; x++) dst[x] = src[col[x]];
+        }
+        cache_px = px; cache_rom = rom; cache_map_w = mapW;
+        cache_l = crop.l; cache_t = crop.t; cache_r = crop.r; cache_b = crop.b;
+        cache_w = view.w; cache_h = view.h; cache_ok = true;
+        hit = true;
+    }
+    if (hit) {
+        for (int y = 0; y < view.h; y++) {
+            int cy = view.y + y;
+            if (cy < c->cy0 || cy >= c->cy1) continue;
+            int x0 = c->cx0 - view.x; if (x0 < 0) x0 = 0;
+            int x1 = c->cx1 - view.x; if (x1 > view.w) x1 = view.w;
+            if (x1 > x0) memcpy(c->px + cy * c->w + view.x + x0, page_cache + y * view.w + x0,
+                                (size_t) (x1 - x0) * sizeof(uint32_t));
+        }
+        return;
+    }
     for (int x = 0; x < view.w && x < 1024; x++) col[x] = crop.l + x * (crop.r - crop.l) / view.w;
     for (int y = 0; y < view.h; y++) {
         int cy = view.y + y;

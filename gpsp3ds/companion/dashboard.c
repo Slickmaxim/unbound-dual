@@ -6,6 +6,9 @@
 #include "vendor/pd_tables.h"
 
 #include <stdio.h>
+#include <string.h>
+
+#include "localization.h"
 
 enum {
     BACKGROUND = 0x10192e, INK = 0xe7edf9, MUTED = 0xb0bdd5,
@@ -52,6 +55,17 @@ static void button(struct pd_ui *ui, struct pd_canvas *c, int x, int y, int w, i
     ui_add_hit(ui, x, y, w, h, id);
 }
 
+static void battery_mark(struct pd_ui *ui, struct pd_canvas *c)
+{
+    if (ui->dashboardBattery < 0) return;
+    int level = ui->dashboardBattery;
+    uint32_t charge = level < 2 ? 0xef7176 : 0x80e879;
+    pd_round_rect(c, 289, 11, 20, 12, 3, level < 2 ? 0xd9989d : 0xb2e7bd);
+    pd_round_rect(c, 290, 12, 18, 10, 2, 0x213c34);
+    pd_fill(c, 309, 14, 2, 6, MUTED);
+    pd_fill(c, 291, 13, level * 3, 8, charge);
+}
+
 static void header(struct pd_ui *ui, struct pd_canvas *c)
 {
     panel(c, 4, 4, 312, 27, 0x1b2740);
@@ -68,14 +82,7 @@ static void header(struct pd_ui *ui, struct pd_canvas *c)
     pd_text(c, 33, 9, "Unbound Dual", INK, BACKGROUND);
     pd_text_right(c, 284, 10, "Unbound (GBA)", MUTED, PD_NO_SHADOW);
 
-    if (ui->dashboardBattery >= 0) {
-        int level = ui->dashboardBattery;
-        uint32_t charge = level < 2 ? 0xef7176 : 0x80e879;
-        pd_round_rect(c, 289, 11, 20, 12, 3, level < 2 ? 0xd9989d : 0xb2e7bd);
-        pd_round_rect(c, 290, 12, 18, 10, 2, 0x213c34);
-        pd_fill(c, 309, 14, 2, 6, MUTED);
-        pd_fill(c, 291, 13, level * 3, 8, charge);
-    }
+    battery_mark(ui, c);
 }
 
 static void map_preview(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
@@ -126,6 +133,17 @@ static void map_preview(struct pd_ui *ui, struct pd_canvas *c, const struct pd_g
     }
 }
 
+static void slot_hp_bar(struct pd_canvas *c, const struct pd_mon *m, int x, int y)
+{
+    if (!m->egg && m->maxHp > 0) {
+        int hp = m->hp > m->maxHp ? m->maxHp : m->hp;
+        int fill = hp > 0 ? (hp*33 + m->maxHp-1)/m->maxHp : 0;
+        uint32_t bar = hp*5 <= m->maxHp ? 0xea686c : hp*2 <= m->maxHp ? 0xf2c563 : 0x72da71;
+        pd_round_rect(c, x+4, y+33, 35, 7, 2, 0x142132);
+        if (fill) pd_round_rect(c, x+5, y+34, fill, 5, 1, bar);
+    }
+}
+
 static void party_preview(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
                           const struct pd_snapshot *s)
 {
@@ -145,13 +163,7 @@ static void party_preview(struct pd_ui *ui, struct pd_canvas *c, const struct pd
         pd_draw_mon_icon_shiny(c, g, m->egg && g->cfg->eggSpecies ? g->cfg->eggSpecies : m->species,
                               m->shiny, x+5, y-1, 1, fainted);
         pd_unclip(c);
-        if (!m->egg && m->maxHp > 0) {
-            int hp = m->hp > m->maxHp ? m->maxHp : m->hp;
-            int fill = hp > 0 ? (hp*33 + m->maxHp-1)/m->maxHp : 0;
-            uint32_t bar = hp*5 <= m->maxHp ? 0xea686c : hp*2 <= m->maxHp ? 0xf2c563 : 0x72da71;
-            pd_round_rect(c, x+4, y+33, 35, 7, 2, 0x142132);
-            if (fill) pd_round_rect(c, x+5, y+34, fill, 5, 1, bar);
-        }
+        slot_hp_bar(c, m, x, y);
         ui_add_hit(ui, x, y, 43, 43, HIT_SLOT+i);
     }
 }
@@ -173,9 +185,93 @@ static void dashboard_clock(const struct pd_ui *ui, struct pd_canvas *c)
     pd_text(c,left+PD_ICON_CLOCK.w+gap,pd_text_ink_y(163,31,time),time,INK,BACKGROUND);
 }
 
+// The dashboard as last drawn, for a redraw that only the clock, the battery,
+// a pressed button or an HP bar changes: everything else on the screen (the
+// map, the icons, the panels and labels) is copied instead of drawn again, and
+// just those dynamic spots are repainted over the copy. The key covers what
+// the copied pixels show - the party (with each mon's fainted flag, which its
+// icon shows), the map page and player tile, the game, the language and the
+// look; the hits restored are the ones that draw registered.
+static uint32_t dash_kept[320 * 240];
+static struct pd_hit dash_hits[PD_UI_MAX_HITS];
+static int dash_hit_count, dash_pressed = -2;
+static uint32_t dash_key;
+static bool dash_ok;
+
+static uint32_t dash_hash(uint32_t h, const void* p, size_t n)
+{
+    const unsigned char* b = p;
+    for (size_t i = 0; i < n; i++) h = (h ^ b[i]) * 16777619u;
+    return h;
+}
+
+static uint32_t dashboard_key(struct pd_canvas *c, const struct pd_game *g,
+                              const struct pd_snapshot *s)
+{
+    const struct pd_map_art *art = pd_map_art(g);
+    int page = 0, tx = 0, ty = 0;
+    bool marker = pd_map_player_tile(g, s, &page, &tx, &ty);
+    if (!art || !art->pages || page < 0 || page >= art->pages) { page = 0; marker = false; tx = ty = 0; }
+    uint32_t h = 2166136261u;
+    const void* ptrs[2] = { g, art };
+    int ints[10] = { c->w, c->h, s->partyCount, page, tx, ty, marker ? 1 : 0,
+                     (int) pd_rom_id(g), (int) ud_language_get(), pd_dark ? 1 : 0 };
+    h = dash_hash(h, ptrs, sizeof(ptrs));
+    h = dash_hash(h, ints, sizeof(ints));
+    int n = s->partyCount < PD_PARTY_SIZE ? s->partyCount : PD_PARTY_SIZE;
+    if (n < 0) n = 0;
+    for (int i = 0; i < n; i++) {
+        const struct pd_mon *m = &s->party[i];
+        int mon[4] = { m->species, m->egg ? 1 : 0, m->shiny ? 1 : 0, (!m->egg && m->hp <= 0) ? 1 : 0 };
+        h = dash_hash(h, mon, sizeof(mon));
+    }
+    return h;
+}
+
+static void dashboard_button_at(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g, int id)
+{
+    switch (id) {
+    case CP_HIT_DEX: button(ui,c,5,163,101,31,"POKéDEX",&PD_TAB_ART[1],NULL,id); break;
+    case CP_HIT_CUBE: button(ui,c,112,163,103,31,cp_cube_label(g),&PD_TAB_ART[3],NULL,id); break;
+    case CP_HIT_MAP: button(ui,c,5,201,101,32,"MAP",&PD_TAB_ART[2],NULL,id); break;
+    case CP_HIT_MENU: button(ui,c,112,201,115,32,"SETTINGS",NULL,&PD_ICON_GEAR,id); break;
+    case CP_HIT_INFO: button(ui,c,233,201,82,32,"INFO",NULL,&PD_ICON_INFO,id); break;
+    default: break;
+    }
+}
+
+static void dashboard_repaint_dynamic(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
+                                      const struct pd_snapshot *s)
+{
+    pd_fill(c, 288, 10, 23, 15, 0x1b2740);   /* the old battery mark, on the header panel */
+    battery_mark(ui, c);
+    dashboard_clock(ui, c);                  /* redraws its whole tile */
+    int n = s->partyCount < PD_PARTY_SIZE ? s->partyCount : PD_PARTY_SIZE;
+    if (n < 0) n = 0;
+    for (int i = 0; i < n; i++) {
+        int x = 174 + i % 3 * 46, y = 57 + i / 3 * 46;
+        pd_fill(c, x+4, y+33, 35, 7, 0x303c56);   /* the slot panel under the bar */
+        slot_hp_bar(c, &s->party[i], x, y);
+    }
+    int saved = ui->hitCount;   /* button() re-registers its hit; the restored set already has it */
+    dashboard_button_at(ui, c, g, ui->pressedId);
+    if (dash_pressed != ui->pressedId) dashboard_button_at(ui, c, g, dash_pressed);
+    ui->hitCount = saved;
+    dash_pressed = ui->pressedId;
+}
+
 void cp_dashboard_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
                        const struct pd_snapshot *s)
 {
+    bool cacheable = c->w >= 1 && c->h >= 1 && c->w <= 320 && c->h <= 240;
+    uint32_t key = cacheable ? dashboard_key(c, g, s) : 0;
+    if (cacheable && dash_ok && key == dash_key) {
+        memcpy(c->px, dash_kept, (size_t) c->w * c->h * sizeof(uint32_t));
+        memcpy(ui->hits, dash_hits, sizeof(dash_hits[0]) * (size_t) dash_hit_count);
+        ui->hitCount = dash_hit_count;
+        dashboard_repaint_dynamic(ui, c, g, s);
+        return;
+    }
     pd_fill(c, 0, 0, c->w, c->h, BACKGROUND);
     header(ui,c);
     map_preview(ui,c,g,s);
@@ -186,6 +282,15 @@ void cp_dashboard_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_ga
     button(ui,c,5,201,101,32,"MAP",&PD_TAB_ART[2],NULL,CP_HIT_MAP);
     button(ui,c,112,201,115,32,"SETTINGS",NULL,&PD_ICON_GEAR,CP_HIT_MENU);
     button(ui,c,233,201,82,32,"INFO",NULL,&PD_ICON_INFO,CP_HIT_INFO);
+    if (cacheable) {
+        memcpy(dash_kept, c->px, (size_t) c->w * c->h * sizeof(uint32_t));
+        dash_hit_count = ui->hitCount < PD_UI_MAX_HITS ? ui->hitCount : PD_UI_MAX_HITS;
+        if (dash_hit_count < 0) dash_hit_count = 0;
+        memcpy(dash_hits, ui->hits, sizeof(dash_hits[0]) * (size_t) dash_hit_count);
+        dash_key = key;
+        dash_pressed = ui->pressedId;
+        dash_ok = true;
+    }
 }
 
 void cp_cube_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
