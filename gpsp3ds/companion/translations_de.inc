@@ -88,6 +88,7 @@ static const struct translation translations_de[] = {
  {"Companion filtering","Companion-Filter"},
  {"Companion is not loaded","Companion ist nicht geladen"},
  {"Companion theme","Companion-Design"},
+ {"Companion: snap %lu us, draw %lu us, present %lu us, interval %u ms, memory %lu KiB","Begleiter: Momentaufnahme %lu us, Zeichnen %lu us, Anzeige %lu us, Intervall %u ms, Speicher %lu KiB"},
  {"Companion: work %lu us, interval %u ms, memory %lu KiB","Companion: %lu us, Intervall %u ms, Speicher %lu KiB"},
  {"Core 2","Kern 2"},
  {"Core 2 could not be started","Kern 2 konnte nicht starten"},

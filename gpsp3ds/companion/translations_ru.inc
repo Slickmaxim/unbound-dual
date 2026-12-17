@@ -88,6 +88,7 @@ static const struct translation translations_ru[] = {
  {"Companion filtering","Фильтр помощника"},
  {"Companion is not loaded","Помощник не загружен"},
  {"Companion theme","Тема помощника"},
+ {"Companion: snap %lu us, draw %lu us, present %lu us, interval %u ms, memory %lu KiB","Компаньон: снимок %lu us, отрисовка %lu us, показ %lu us, интервал %u ms, память %lu KiB"},
  {"Companion: work %lu us, interval %u ms, memory %lu KiB","Помощник: %lu мкс, интервал %u мс, память %lu КиБ"},
  {"Core 2","Ядро 2"},
  {"Core 2 could not be started","Не удалось запустить ядро 2"},

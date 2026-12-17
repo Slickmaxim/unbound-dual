@@ -489,5 +489,6 @@
   "Turbo B": "Turbo B",
   "Unzipping the game...": "Spiel wird entpackt...",
   "gpSP (libretro, GPL-2), mGBA 3DS GPU\ncode (MPL-2.0), Inter font (OFL).": "gpSP (libretro, GPL-2), mGBA-3DS-GPU-\nCode (MPL-2.0), Inter-Schrift (OFL).",
-  "gpSP: Exophase, notaz, davidgfnet and others.\nThanks: michvllni, hspman69 and all testers.": "gpSP: Exophase, notaz, davidgfnet u. a.\nDanke: michvllni, hspman69 und alle Tester."
+  "gpSP: Exophase, notaz, davidgfnet and others.\nThanks: michvllni, hspman69 and all testers.": "gpSP: Exophase, notaz, davidgfnet u. a.\nDanke: michvllni, hspman69 und alle Tester.",
+  "Companion: snap %lu us, draw %lu us, present %lu us, interval %u ms, memory %lu KiB": "Begleiter: Momentaufnahme %lu us, Zeichnen %lu us, Anzeige %lu us, Intervall %u ms, Speicher %lu KiB"
 }

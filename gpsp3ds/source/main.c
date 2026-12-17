@@ -4130,6 +4130,7 @@ static void run_game(void)
    int cp_touch_x = 0, cp_touch_y = 0;
    u64 cp_last_update = 0;
    u64 cp_work_ticks = (u64)(TICKS_PER_MS * 3);
+   u64 cp_snap_ticks = 0, cp_draw_ticks = 0, cp_present_ticks = 0;   /* split of the last presented update */
    struct cp_bag_refresh cp_bag={0};
 #endif
 
@@ -4362,18 +4363,27 @@ static void run_game(void)
          bool overdue = begin - cp_last_update >= SYSCLOCK_ARM11;
          if (cp_redraw || (bag_open ? bag_due : spare || overdue)) {
             bool changed = companion_update(begin_us);
+            u64 after_snap = svcGetSystemTick();
             if (cp_redraw || changed) {
                int rect[4];
+               u64 after_draw;
                if (!cp_redraw && companion_draw_bag_scroll(ui_canvas,rect))
+               {
+                  after_draw = svcGetSystemTick();
                   ui_present_region(rect);
+               }
                else {
                   companion_draw(ui_canvas);
+                  after_draw = svcGetSystemTick();
                   ui_present();
                }
+               cp_snap_ticks = after_snap - begin;
+               cp_draw_ticks = after_draw - after_snap;
+               cp_present_ticks = svcGetSystemTick() - after_draw;
                cp_work_ticks = svcGetSystemTick() - begin;
                unsigned us = (unsigned)(cp_work_ticks / (SYSCLOCK_ARM11 / 1000000ULL));
                if (bag_open) cp_bag_refresh_presented(&cp_bag,begin_us,us);
-               else companion_feedback(us);
+               else companion_feedback((unsigned)((cp_snap_ticks + cp_draw_ticks) / (SYSCLOCK_ARM11 / 1000000ULL)));
                cp_last_update = begin;
                cp_redraw = false;
             }
@@ -4501,8 +4511,10 @@ static void run_game(void)
 #ifdef CP_ENABLED
          if (opt_bottom == 3 && sess_frames % 300 < 60) {
             char cp_line[160];
-            snprintf(cp_line, sizeof(cp_line), ud_tr("Companion: work %lu us, interval %u ms, memory %lu KiB"),
-                  (unsigned long)(cp_work_ticks / (SYSCLOCK_ARM11 / 1000000ULL)),
+            snprintf(cp_line, sizeof(cp_line), ud_tr("Companion: snap %lu us, draw %lu us, present %lu us, interval %u ms, memory %lu KiB"),
+                  (unsigned long)(cp_snap_ticks / (SYSCLOCK_ARM11 / 1000000ULL)),
+                  (unsigned long)(cp_draw_ticks / (SYSCLOCK_ARM11 / 1000000ULL)),
+                  (unsigned long)(cp_present_ticks / (SYSCLOCK_ARM11 / 1000000ULL)),
                   companion_interval_ms(), (unsigned long)(companion_memory() / 1024));
             prof_log_line(cp_line);
             if (cp_bag.active&&cp_bag.frames) {

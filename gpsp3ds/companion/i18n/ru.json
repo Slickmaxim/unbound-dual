@@ -489,5 +489,6 @@
   "NEXT": "ДАЛЕЕ",
   "Map unavailable": "Карта недоступна",
   "Pokédex unavailable": "Покедекс недоступен",
-  "Select ROM": "Выбор ROM"
+  "Select ROM": "Выбор ROM",
+  "Companion: snap %lu us, draw %lu us, present %lu us, interval %u ms, memory %lu KiB": "Компаньон: снимок %lu us, отрисовка %lu us, показ %lu us, интервал %u ms, память %lu KiB"
 }
