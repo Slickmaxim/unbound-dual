@@ -281,6 +281,10 @@ int ui_text_vc(const ui_font *f, int x, int y, int h, const char *s, uint16_t c,
 // Both back buffers must contain the same static UI before using a partial copy.
 static u16* bottom_canvas_buffers[2];
 
+/* Set when a bottom present was skipped because GSP was still presenting
+ * the previous bottom frame; the next present then completes it. */
+static bool bottom_present_deferred;
+
 void ui_present(void)
 {
    /* bottom framebuffer: 240 x 320 RGB565, column-major, y flipped */
@@ -298,6 +302,17 @@ void ui_present(void)
             for (y = 0; y < 16; y++, src += UI_W)
                *col-- = *src;
          }
+   /* Don't stall the emulation thread inside the GSP flush/present wait
+    * while the GPU is busy (e.g. in battle): if the previous bottom frame
+    * is still being presented, skip this round - the framebuffer is
+    * rewritten wholesale on the next present anyway. The next present
+    * completes the deferred one, bounding staleness to one present. */
+   if (!bottom_present_deferred && gspIsPresentPending(GFX_BOTTOM))
+   {
+      bottom_present_deferred = true;
+      return;
+   }
+   bottom_present_deferred = false;
    GSPGPU_FlushDataCache(fb, UI_W * UI_H * 2);
    gfxScreenSwapBuffers(GFX_BOTTOM, false);
 }
@@ -319,6 +334,12 @@ void ui_present_region(const int rect[4])
          for(int y=by;y<end;++y,src+=UI_W) *dst--=*src;
       }
    }
+   if (!bottom_present_deferred && gspIsPresentPending(GFX_BOTTOM))
+   {
+      bottom_present_deferred = true;
+      return;
+   }
+   bottom_present_deferred = false;
    GSPGPU_FlushDataCache(fb+left*UI_H,rect[2]*UI_H*sizeof(*fb));
    gfxScreenSwapBuffers(GFX_BOTTOM,false);
 }
