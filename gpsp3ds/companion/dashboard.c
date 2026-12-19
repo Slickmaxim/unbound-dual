@@ -387,6 +387,32 @@ void cp_dashboard_nav(struct pd_ui *ui, struct pd_canvas *c, const struct pd_gam
         button(ui,c,2+i*53,211,51,26,labels[i],NULL,NULL,ids[i]);
 }
 
+// One matchup column of a dex entry: type badges with their multiplier,
+// wrapped inside the column width, most severe first (as sorted by the
+// caller), stopping at the panel bottom. Returns the last row's y.
+static int dex_matchups(struct pd_canvas *c, int x, int y, int w, int bottom,
+                        const int *types, const int *pcts, int n)
+{
+    int cx = x, cy = y;
+    for (int i = 0; i < n; i++) {
+        char label[10];
+        int pct = pcts[i];
+        if (pct == 0) snprintf(label,sizeof(label),"x0");
+        else if (pct == 25) snprintf(label,sizeof(label),"x0.25");
+        else if (pct == 50) snprintf(label,sizeof(label),"x0.5");
+        else if (pct % 100 == 0) snprintf(label,sizeof(label),"x%d",pct/100);
+        else snprintf(label,sizeof(label),"%d%%",pct);
+        int bw = ui_type_badge(NULL, 0, 0, types[i]);
+        int lw = pd_text_width(label);
+        if (cx > x && cx + bw + 2 + lw > x + w) { cx = x; cy += 13; }
+        if (cy + 12 > bottom) return cy;
+        ui_type_badge(c, cx, cy, types[i]);
+        pd_text(c, cx + bw + 2, cy - 1, label, INK, PD_NO_SHADOW);
+        cx += bw + 2 + lw + 4;
+    }
+    return cy;
+}
+
 void cp_dex_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
                  const struct pd_snapshot *s)
 {
@@ -405,13 +431,58 @@ void cp_dex_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
         char name[55], title[78];
         snprintf(title,sizeof(title),"#%03d  %s",entry.national,
                  pd_species_name(g,entry.species,name,sizeof(name)));
-        panel(c,5,38,310,129,PANEL);
-        pd_text_fit_raw(c,15,45,288,title,INK,PD_NO_SHADOW);
+        panel(c,5,36,310,170,PANEL);
+        pd_text_fit_raw(c,15,43,195,title,INK,PD_NO_SHADOW);
+        button(ui,c,217,40,88,26,"BACK",NULL,&PD_ICON_ARROW_BACK,HIT_BACK);
         pd_draw_mon_icon(c,g,entry.species,14,73,false);
         pd_text_fit_raw(c,53,68,248,entry.category,MUTED,PD_NO_SHADOW);
-        if (pd_dex_caught(s,entry.national))
-            pd_text_wrap(c,53,89,248,16,4,entry.description,INK,PD_NO_SHADOW);
-        button(ui,c,5,174,88,28,"BACK",NULL,&PD_ICON_ARROW_BACK,HIT_BACK);
+        if (entry.type1 != PD_TYPE_NONE) {
+            int tx = 53 + ui_type_badge(c, 53, 86, entry.type1) + 4;
+            if (entry.type2 != entry.type1 && entry.type2 != PD_TYPE_NONE)
+                ui_type_badge(c, tx, 86, entry.type2);
+        }
+        {   // height · weight · ability, one muted line
+            char hm[32], wm[32], line[96];
+            pd_dex_measures(g,&entry,hm,sizeof(hm),wm,sizeof(wm));
+            snprintf(line,sizeof(line),"%s · %s%s%s",hm,wm,entry.ability1[0]?" · ":"",entry.ability1);
+            pd_text_fit_raw(c,53,103,248,line,MUTED,PD_NO_SHADOW);
+        }
+        bool caught = pd_dex_caught(s,entry.national);
+        int match_y = caught ? 150 : 122;
+        if (caught && entry.description[0])
+            pd_text_wrap(c,53,120,248,14,2,entry.description,INK,PD_NO_SHADOW);
+        // Defensive matchups from the same chart the battle hints use,
+        // most severe first so a truncated column keeps what matters.
+        int weak_t[32], weak_p[32], res_t[32], res_p[32], nw = 0, nr = 0;
+        for (int t = 0; t < 32; t++) {
+            const char *tn = pd_type_name(g,t);
+            if (!tn[0] || !strcmp(tn,"???")) continue;
+            int pct = pd_type_multiplier_pct(g,t,entry.type1,entry.type2);
+            if (pct > 100) { weak_t[nw] = t; weak_p[nw++] = pct; }
+            else if (pct < 100) { res_t[nr] = t; res_p[nr++] = pct; }
+        }
+        for (int i = 1; i < nw; i++) for (int j = i; j > 0 && weak_p[j] > weak_p[j-1]; j--) {
+            int tt = weak_t[j], tp = weak_p[j]; weak_t[j] = weak_t[j-1]; weak_p[j] = weak_p[j-1]; weak_t[j-1] = tt; weak_p[j-1] = tp;
+        }
+        for (int i = 1; i < nr; i++) for (int j = i; j > 0 && res_p[j] < res_p[j-1]; j--) {
+            int tt = res_t[j], tp = res_p[j]; res_t[j] = res_t[j-1]; res_p[j] = res_p[j-1]; res_t[j-1] = tt; res_p[j-1] = tp;
+        }
+        int used_bottom = match_y;
+        if (nw) {
+            pd_text(c,15,match_y,"WEAK TO",MUTED,PD_NO_SHADOW);
+            used_bottom = dex_matchups(c,15,match_y+13,142,202,weak_t,weak_p,nw) + 12;
+        }
+        if (nr) {
+            pd_text(c,163,match_y,"RESISTS",MUTED,PD_NO_SHADOW);
+            int b = dex_matchups(c,163,match_y+13,142,202,res_t,res_p,nr) + 12;
+            if (b > used_bottom) used_bottom = b;
+        }
+        if (entry.statCount == 6 && used_bottom + 18 <= 204) {
+            char stats[96];
+            snprintf(stats,sizeof(stats),"HP%d ATK%d DEF%d SPA%d SPD%d SPE%d",
+                     entry.stats[0],entry.stats[1],entry.stats[2],entry.stats[3],entry.stats[4],entry.stats[5]);
+            pd_text_fit_raw(c,15,used_bottom+6,290,stats,MUTED,PD_NO_SHADOW);
+        }
         return;
     }
     // The save and the ROM jointly bound the list on each supported build.
@@ -425,7 +496,18 @@ void cp_dex_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
         snprintf(label,sizeof(label),"#%03d  %s",national,
                  seen ? pd_species_name(g,species,name,sizeof(name)) : "???");
         panel(c,5,y,310,22,PANEL);
-        pd_text_fit_raw(c,13,y+3,273,label,seen ? INK : MUTED,PD_NO_SHADOW);
+        pd_text_fit_raw(c,13,y+3,seen ? 185 : 273,label,seen ? INK : MUTED,PD_NO_SHADOW);
+        if (seen) {
+            int t1, t2;
+            pd_species_type_pair(g,species,&t1,&t2);
+            if (t1 != PD_TYPE_NONE) {
+                int w2 = (t2 != t1 && t2 != PD_TYPE_NONE) ? ui_type_badge(NULL,0,0,t2) + 3 : 0;
+                int w1 = ui_type_badge(NULL,0,0,t1);
+                int bx = 288 - w1 - w2;
+                int bw = ui_type_badge(c,bx,y+5,t1);
+                if (w2) ui_type_badge(c,bx+bw+3,y+5,t2);
+            }
+        }
         if (seen) ui_add_scroll_hit(ui,5,y,310,22,HIT_DEX_ROW+national);
         if (pd_dex_caught(s,national)) ui_mono(c,&PD_ICON_CHECK,292,y+6,1,0x72da71);
     }
