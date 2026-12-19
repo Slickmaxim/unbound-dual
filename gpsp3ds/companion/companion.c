@@ -380,10 +380,11 @@ bool companion_supported(void){return supported;}
 const char*companion_error(void){return error;}
 void companion_invalidate(void){if(S){S->dirty=true;S->bag_list_only=false;}}
 bool companion_dashboard_open(void){return supported&&S&&S->ui.tab==PD_TAB_DASHBOARD;}
-void companion_dashboard_battery(int level)
+void companion_dashboard_battery(int pct, bool charging)
 {
-    if(!S || S->ui.dashboardBattery==level) return;
-    S->ui.dashboardBattery=level;
+    if(!S || (S->ui.dashboardBattery==pct && S->ui.dashboardCharging==charging)) return;
+    S->ui.dashboardBattery=pct;
+    S->ui.dashboardCharging=charging;
     if(companion_dashboard_open()) companion_invalidate();
 }
 void companion_dashboard_clock(int hour,int minute)

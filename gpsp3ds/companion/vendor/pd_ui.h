@@ -419,7 +419,8 @@ struct pd_ui {
     bool hostHasStates;              // the host's STATES tab has slots to show
     enum pd_tab tab;
     int dashboardMinute; // 0–1439, negative when unavailable
-    int dashboardBattery; // charge level 0–5; negative when unavailable
+    int dashboardBattery; // charge percent 0–100; negative when unavailable
+    bool dashboardCharging; // the adapter is charging the battery right now
     enum pd_tab tabBeforeBattle; // the tab a battle took over from
     bool battleOnBar;            // BATTLE leads the bar: a battle is on
     bool battleWasOn;

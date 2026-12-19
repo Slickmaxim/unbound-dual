@@ -4351,8 +4351,15 @@ static void run_game(void)
          if (cp_battery_ready && dashboard && begin >= next_battery) {
             u8 level;
             next_battery = begin + 5ULL * SYSCLOCK_ARM11;
-            if (R_SUCCEEDED(PTMU_GetBatteryLevel(&level)) && level <= 5)
-               companion_dashboard_battery(level);
+            {
+               u8 pct = 0;
+               u8 charging = 0;
+               PTMU_GetBatteryChargeState(&charging);
+               if (R_SUCCEEDED(MCUHWC_GetBatteryLevel(&pct)) && pct <= 100)
+                  companion_dashboard_battery(pct, charging != 0);
+               else if (R_SUCCEEDED(PTMU_GetBatteryLevel(&level)) && level <= 5)
+                  companion_dashboard_battery(level * 20, charging != 0);
+            }
          }
          uint64_t begin_us=begin/(SYSCLOCK_ARM11/1000000ULL);
          bool bag_open=companion_bag_open();
@@ -4652,6 +4659,9 @@ int main(int argc, char **argv)
       opt_gpu = 0;
    companion_item_bind(&item_guest);
    cp_battery_ready = R_SUCCEEDED(ptmuInit());
+   /* The percent charge comes from mcuHwc: ptm:u only reports fifths, and
+    * on some setups its level sits at 5 regardless of the real charge. */
+   if (R_SUCCEEDED(mcuHwcInit())) cp_battery_ready = true;
 #endif
    if (opt_update)
       update_check_start(UPDATE_VERSION);

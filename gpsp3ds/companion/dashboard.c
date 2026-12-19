@@ -10,12 +10,33 @@
 
 #include "localization.h"
 
-enum {
-    BACKGROUND = 0x10192e, INK = 0xe7edf9, MUTED = 0xb0bdd5,
-    PANEL = 0x28354e, RIM = 0x596988, EDGE = 0x8b99b4,
-    BUTTON = 0x334766, BUTTON_LOW = 0x27364f,
-    DEX_ROWS = 6
-};
+// This screen's palette, dark or light (cp_dashboard_palette, applied by
+// cp_ui_draw from the DARK MODE setting). The dark values are the original
+// colours the golden shots were taken with; the light ones mirror the Bag's
+// light palette. The map panel, the logo ball, the HP bar track and the
+// charge colours stay literal: they read the same on either ground.
+static uint32_t BACKGROUND, INK, MUTED, PANEL, RIM, EDGE, BUTTON, BUTTON_LOW,
+                HEADPANEL, CUBEHEAD, SLOTPANEL, SLOTLINE, BUTTON_DOWN, DIVIDER;
+enum { DEX_ROWS = 6 };
+
+void cp_dashboard_palette(bool dark)
+{
+    if (dark) {
+        BACKGROUND = 0x10192e; INK = 0xe7edf9; MUTED = 0xb0bdd5;
+        PANEL = 0x28354e; RIM = 0x596988; EDGE = 0x8b99b4;
+        BUTTON = 0x334766; BUTTON_LOW = 0x27364f;
+        HEADPANEL = 0x1b2740; CUBEHEAD = 0x233450;
+        SLOTPANEL = 0x303c56; SLOTLINE = 0x455571;
+        BUTTON_DOWN = 0x495f86; DIVIDER = 0x334766;
+    } else {
+        BACKGROUND = 0xecf3fb; INK = 0x182944; MUTED = 0x5a6b84;
+        PANEL = 0xd7e3f2; RIM = 0x8fa3bf; EDGE = 0x7085a4;
+        BUTTON = 0xb8cde8; BUTTON_LOW = 0x9db8dc;
+        HEADPANEL = 0xdbe6f5; CUBEHEAD = 0xdbe6f5;
+        SLOTPANEL = 0xffffff; SLOTLINE = 0xc7d6ea;
+        BUTTON_DOWN = 0x7d99bd; DIVIDER = 0xb9c9de;
+    }
+}
 
 static void panel(struct pd_canvas *c, int x, int y, int w, int h, uint32_t fill)
 {
@@ -26,7 +47,7 @@ static void panel(struct pd_canvas *c, int x, int y, int w, int h, uint32_t fill
 static void tile_face(struct pd_canvas *c, int x, int y, int w, int h, bool down)
 {
     pd_round_rect(c, x, y, w, h, 6, down ? INK : EDGE);
-    pd_two_tone(c, x+1, y+1, w-2, h-2, 5, down ? 0x495f86 : BUTTON, BUTTON_LOW, 1);
+    pd_two_tone(c, x+1, y+1, w-2, h-2, 5, down ? BUTTON_DOWN : BUTTON, BUTTON_LOW, 1);
 }
 
 static void button(struct pd_ui *ui, struct pd_canvas *c, int x, int y, int w, int h,
@@ -55,20 +76,40 @@ static void button(struct pd_ui *ui, struct pd_canvas *c, int x, int y, int w, i
     ui_add_hit(ui, x, y, w, h, id);
 }
 
-static void battery_mark(struct pd_ui *ui, struct pd_canvas *c)
+// The header's right side: the ROM name, then the battery mark with its
+// percentage (0-100 from mcuHwc, the same number HOME shows; the bar is
+// drawn to the same fraction). Red below 40%, like the old level<2 rule.
+static void header_right(struct pd_ui *ui, struct pd_canvas *c)
 {
-    if (ui->dashboardBattery < 0) return;
-    int level = ui->dashboardBattery;
-    uint32_t charge = level < 2 ? 0xef7176 : 0x80e879;
-    pd_round_rect(c, 289, 11, 20, 12, 3, level < 2 ? 0xd9989d : 0xb2e7bd);
+    int pct = ui->dashboardBattery;
+    if (pct > 100) pct = 100;
+    char pct_text[8] = "";
+    int pct_w = 0;
+    if (pct >= 0) {
+        snprintf(pct_text, sizeof(pct_text), "%u%%", (unsigned) pct);
+        pct_w = pd_text_width(pct_text);
+    }
+    pd_text_right(c, pct >= 0 ? 286 - pct_w - 8 : 284, 10, "Unbound (GBA)", MUTED, PD_NO_SHADOW);
+    if (pct < 0) return;
+    pd_text_right(c, 286, 10, pct_text, MUTED, PD_NO_SHADOW);
+    uint32_t charge = pct < 40 ? 0xef7176 : 0x80e879;
+    pd_round_rect(c, 289, 11, 20, 12, 3, pct < 40 ? 0xd9989d : 0xb2e7bd);
     pd_round_rect(c, 290, 12, 18, 10, 2, 0x213c34);
     pd_fill(c, 309, 14, 2, 6, MUTED);
-    pd_fill(c, 291, 13, level * 3, 8, charge);
+    pd_fill(c, 291, 13, (pct * 18 + 50) / 100, 8, charge);
+    if (ui->dashboardCharging) {
+        static const struct { int y, x0, x1; } bolt[] = {
+            {13, 299, 301}, {14, 298, 301}, {15, 297, 300}, {16, 298, 300},
+            {17, 297, 299}, {18, 297, 299}, {19, 296, 298}, {20, 296, 297}
+        };
+        for (size_t i = 0; i < sizeof(bolt) / sizeof(bolt[0]); i++)
+            pd_fill(c, bolt[i].x0, bolt[i].y, bolt[i].x1 - bolt[i].x0 + 1, 1, INK);
+    }
 }
 
 static void header(struct pd_ui *ui, struct pd_canvas *c)
 {
-    panel(c, 4, 4, 312, 27, 0x1b2740);
+    panel(c, 4, 4, 312, 27, HEADPANEL);
     // Pixel version of the concept's red-and-white ball mark.
     pd_round_rect(c, 10, 9, 18, 17, 7, 0x090f1f);
     pd_round_rect(c, 11, 10, 16, 15, 6, 0xf3f5ff);
@@ -78,11 +119,10 @@ static void header(struct pd_ui *ui, struct pd_canvas *c)
     pd_fill(c, 11, 17, 16, 2, 0x172238);
     pd_round_rect(c, 16, 15, 6, 6, 2, 0x172238);
     pd_round_rect(c, 17, 16, 4, 4, 1, INK);
-    pd_fill(c,32,26,271,1,0x334766);
+    pd_fill(c,32,26,271,1,DIVIDER);
     pd_text(c, 33, 9, "Unbound Dual", INK, BACKGROUND);
-    pd_text_right(c, 284, 10, "Unbound (GBA)", MUTED, PD_NO_SHADOW);
 
-    battery_mark(ui, c);
+    header_right(ui, c);
 }
 
 static void map_preview(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
@@ -152,10 +192,10 @@ static void party_preview(struct pd_ui *ui, struct pd_canvas *c, const struct pd
     pd_round_rect(c, 175, 42, 10, 11, 2, INK);
     pd_fill(c, 176, 44, 8, 7, PANEL);
     pd_text(c, 189, 39, "PARTY", INK, PD_NO_SHADOW);
-    pd_fill(c,175,54,134,1,0x455571);
+    pd_fill(c,175,54,134,1,SLOTLINE);
     for (int i = 0; i < PD_PARTY_SIZE; ++i) {
         int x = 174+i%3*46, y = 57+i/3*46;
-        panel(c, x, y, 43, 43, 0x303c56);
+        panel(c, x, y, 43, 43, SLOTPANEL);
         if (i >= s->partyCount) continue;
         const struct pd_mon *m = &s->party[i];
         bool fainted = !m->egg && m->hp <= 0;
@@ -243,14 +283,14 @@ static void dashboard_button_at(struct pd_ui *ui, struct pd_canvas *c, const str
 static void dashboard_repaint_dynamic(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
                                       const struct pd_snapshot *s)
 {
-    pd_fill(c, 288, 10, 23, 15, 0x1b2740);   /* the old battery mark, on the header panel */
-    battery_mark(ui, c);
+    pd_fill(c, 240, 8, 72, 17, HEADPANEL);   /* the old ROM name, percent and battery mark */
+    header_right(ui, c);
     dashboard_clock(ui, c);                  /* redraws its whole tile */
     int n = s->partyCount < PD_PARTY_SIZE ? s->partyCount : PD_PARTY_SIZE;
     if (n < 0) n = 0;
     for (int i = 0; i < n; i++) {
         int x = 174 + i % 3 * 46, y = 57 + i / 3 * 46;
-        pd_fill(c, x+4, y+33, 35, 7, 0x303c56);   /* the slot panel under the bar */
+        pd_fill(c, x+4, y+33, 35, 7, SLOTPANEL);   /* the slot panel under the bar */
         slot_hp_bar(c, &s->party[i], x, y);
     }
     int saved = ui->hitCount;   /* button() re-registers its hit; the restored set already has it */
@@ -313,7 +353,7 @@ void cp_cube_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g
     ui->bagPalette = pd_dark ? &dark : &light;
     pd_fill(c,0,0,c->w,c->h,BACKGROUND);
     if (!ui->itemPicking) {
-        panel(c,4,4,312,25,0x233450);
+        panel(c,4,4,312,25,CUBEHEAD);
         button(ui,c,6,5,88,23,"BACK",NULL,&PD_ICON_ARROW_BACK,CP_HIT_HOME);
         ui_art(c,&PD_TAB_ART[3],291,8,1);
         pd_text_fit_center(c,99,pd_text_ink_y(4,25,cp_cube_label(g)),122,cp_cube_label(g),INK,PD_NO_SHADOW);
@@ -334,7 +374,7 @@ void cp_dex_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
                  const struct pd_snapshot *s)
 {
     pd_fill(c,0,0,c->w,c->h,BACKGROUND);
-    panel(c,5,4,310,27,0x1b2740);
+    panel(c,5,4,310,27,HEADPANEL);
     pd_text(c,13,10,"POKéDEX",INK,PD_NO_SHADOW);
     if (!s->dexOk || !pd_dex_available(g)) {
         const char *message="Pokédex unavailable";

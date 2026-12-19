@@ -219,7 +219,8 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
   supported=true;S->dirty=true;
   assert(companion_update(1));assert(S->snap.partyCount==1);assert(S->snap.party[0].species==496);assert(S->snap.party[0].level==11);assert(S->snap.party[0].hp==34);
   assert(companion_dashboard_open());
-  companion_dashboard_battery(5);
+  companion_options(true,false); // the dashboard/dex goldens below are the dark theme
+  companion_dashboard_battery(100,false);
   companion_dashboard_clock(23,59);
   assert(S->ui.dashboardMinute==1439);
   companion_draw(output);
@@ -235,6 +236,7 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
    assert(hit.y<163 || hit.y>=201 || hit.x+hit.w<=215);
   }
   tap_id(CP_HIT_DEX);assert(S->ui.tab==PD_TAB_DEX);companion_draw(output);if(!f)image(argv[2],"dex");
+  companion_options(false,false);
   tap_id(CP_HIT_HOME);assert(companion_dashboard_open());companion_draw(output);
   tap_id(CP_HIT_MAP);assert(S->ui.tab==PD_TAB_MAP);companion_draw(output);
   tap_id(CP_HIT_HOME);assert(companion_dashboard_open());companion_draw(output);
