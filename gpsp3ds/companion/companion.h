@@ -8,7 +8,9 @@ typedef bool (*cp_read_fn)(void*,uint32_t,void*,size_t);
 bool companion_load(const uint8_t header[192], size_t rom_size,
                     cp_read_fn read, const uint8_t* (*span)(void*,uint32_t,size_t), void *ctx);
 void companion_close(void);
-void companion_options(bool dark,bool smooth);
+/* Theme: 0 light, 1 dark, 2 Hyperspace, 3 Shadow (2/3 are dark looks). */
+void companion_options(int theme,bool smooth);
+int companion_theme(void);
 void companion_cache_directory(const char *directory);
 const char *companion_cache_status(void);
 bool companion_supported(void);

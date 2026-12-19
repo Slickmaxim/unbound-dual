@@ -8,7 +8,8 @@ enum {
     CP_HIT_HOME, CP_HIT_DEX
 };
 
-void cp_dashboard_palette(bool dark);
+/* Theme: 0 light, 1 dark, 2 Hyperspace, 3 Shadow. */
+void cp_dashboard_palette(int theme);
 void cp_dashboard_draw(struct pd_ui *, struct pd_canvas *, const struct pd_game *,
                        const struct pd_snapshot *);
 void cp_cube_draw(struct pd_ui *, struct pd_canvas *, const struct pd_game *,

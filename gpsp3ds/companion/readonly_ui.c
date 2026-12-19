@@ -25,7 +25,7 @@ const char *cp_cube_label(const struct pd_game *game)
     return "CUBE";
 }
 void cp_ui_draw(struct pd_ui *ui,struct pd_canvas*c,const struct pd_game*g,const struct pd_snapshot*s,const char *notice){
-    cp_dashboard_palette(pd_dark);
+    cp_dashboard_palette(companion_theme());
     ui_game=g;ui->drawn=s;ui->drawnGame=g;ui->hitCount=0;
     if(ui->tab==PD_TAB_DASHBOARD){
         cp_dashboard_draw(ui,c,g,s);

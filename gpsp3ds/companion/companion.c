@@ -29,7 +29,7 @@ void cp_art_reset(void);
 void cp_party_reset(void);
 void cp_card_reset(void);
 int cp_bottom_smooth;
-static bool cp_dark_mode;
+static int cp_theme;   /* 0 light, 1 dark, 2 Hyperspace, 3 Shadow */
 static const struct companion_guest* item_guest;
 void companion_item_bind(const struct companion_guest* guest){ item_guest=guest; }
 static char cache_directory[700];
@@ -347,7 +347,7 @@ bool companion_load(const uint8_t header[192],size_t size,cp_read_fn read,
     S->detail=-1;
 #endif
     pd_settings_defaults(&S->settings);
-    S->settings.darkMode=cp_dark_mode;
+    S->settings.darkMode=cp_theme!=0;
     pd_look_apply(&S->game,&S->settings);
     cp_ui_init(&S->ui,&S->settings);
 #ifdef COMPANION_NATIVE
@@ -372,10 +372,12 @@ bool companion_load(const uint8_t header[192],size_t size,cp_read_fn read,
     if (S->game.cfg->cyrillic) pd_ru_use_font(&S->game);
     supported=true;error=NULL;S->dirty=true;S->bag_list_only=false;return true;
 }
-void companion_options(bool dark,bool smooth){
- cp_dark_mode=dark;cp_bottom_smooth=smooth;
- if(S){S->settings.darkMode=dark;pd_look_apply(&S->game,&S->settings);S->dirty=true;S->bag_list_only=false;}
+void companion_options(int theme,bool smooth){
+ if(theme<0||theme>3)theme=1;
+ cp_theme=theme;cp_bottom_smooth=smooth;
+ if(S){S->settings.darkMode=theme!=0;pd_look_apply(&S->game,&S->settings);S->dirty=true;S->bag_list_only=false;}
 }
+int companion_theme(void){return cp_theme;}
 bool companion_supported(void){return supported;}
 const char*companion_error(void){return error;}
 void companion_invalidate(void){if(S){S->dirty=true;S->bag_list_only=false;}}

@@ -107,7 +107,7 @@ static void check_cube_action_layout(void)
 {
     const uint16_t ink=((0xf1f5ffu>>19)<<11)|(((0xf1f5ffu>>10)&63)<<5)|((0xf1f5ffu>>3)&31);
     enum ud_language original=ud_language_get();
-    companion_options(true,false);
+    companion_options(1,false);
     for (int language=UD_ENGLISH; language<UD_LANGUAGE_COUNT; ++language) {
         ud_language_set(language);
         companion_draw(output);
@@ -143,7 +143,7 @@ static void check_cube_action_layout(void)
     assert(S->ui.itemPicking && S->ui.itemMoveSlot<0);
     companion_draw(output);
     tap_id(HIT_ITEM_CANCEL);
-    companion_options(false,false);
+    companion_options(0,false);
     puts("Cube: Use ink centered in three languages; feedback and PP modal preserve touch targets");
 }
 
@@ -219,7 +219,7 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
   supported=true;S->dirty=true;
   assert(companion_update(1));assert(S->snap.partyCount==1);assert(S->snap.party[0].species==496);assert(S->snap.party[0].level==11);assert(S->snap.party[0].hp==34);
   assert(companion_dashboard_open());
-  companion_options(true,false); // the dashboard/dex goldens below are the dark theme
+  companion_options(1,false); // the dashboard/dex goldens below are the dark theme
   companion_dashboard_battery(100,false);
   companion_dashboard_clock(23,59);
   assert(S->ui.dashboardMinute==1439);
@@ -236,7 +236,7 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
    assert(hit.y<163 || hit.y>=201 || hit.x+hit.w<=215);
   }
   tap_id(CP_HIT_DEX);assert(S->ui.tab==PD_TAB_DEX);companion_draw(output);if(!f)image(argv[2],"dex");
-  companion_options(false,false);
+  companion_options(0,false);
   tap_id(CP_HIT_HOME);assert(companion_dashboard_open());companion_draw(output);
   tap_id(CP_HIT_MAP);assert(S->ui.tab==PD_TAB_MAP);companion_draw(output);
   tap_id(CP_HIT_HOME);assert(companion_dashboard_open());companion_draw(output);
@@ -271,10 +271,10 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
   for(int i=0;i<S->ui.hitCount;++i){int id=S->ui.hits[i].id;assert(id!=HIT_BAG_USE&&id!=HIT_BAG_GIVE&&id!=HIT_SUMMARY_TAKE&&id!=HIT_SUMMARY_PC&&id!=HIT_MAP_FLY&&id!=HIT_MAP_TAKE_OFF);}
   tap_id(9001);companion_draw(output);if(!f)image(argv[2],"bag");assert(S->ui.tab==PD_TAB_BAG);assert(companion_bag_open());
   check_bag_partial_draw();
-  companion_options(true,false);
+  companion_options(1,false);
   check_cube_pocket_alignment();
   check_bag_partial_draw();
-  companion_options(false,false);
+  companion_options(0,false);
   if(!f)check_bag_item_touch();
   else check_battle_cube_touch();
   companion_draw(output);
@@ -292,12 +292,12 @@ int main(int argc,char**argv){assert(argc==3);const char*fixtures[]={"unbound","
   struct pd_card_info card;assert(pd_card_info(&S->game,&S->snap,&card));
   assert(card.style==PD_CARD_UNBOUND);assert(card.trainerId==S->snap.trainerId);
   assert(ui_card_act(&S->ui,HIT_CARD)&&S->ui.cardBack);
-  companion_options(true,false);assert(S->settings.darkMode&&pd_dark&&!cp_bottom_smooth);
+  companion_options(1,false);assert(S->settings.darkMode&&pd_dark&&!cp_bottom_smooth);
   companion_draw(output);if(!f)image(argv[2],"card-no-rom");
   tap_id(9000);companion_draw(output);uint16_t light[320*240];memcpy(light,output,sizeof(light));
-  companion_options(false,true);companion_draw(output);assert(!S->settings.darkMode&&!pd_dark&&cp_bottom_smooth);assert(memcmp(light,output,sizeof(light)));
+  companion_options(0,true);companion_draw(output);assert(!S->settings.darkMode&&!pd_dark&&cp_bottom_smooth);assert(memcmp(light,output,sizeof(light)));
   if(!f)image(argv[2],"party-light");
-  companion_options(true,false);companion_draw(output);if(!f)image(argv[2],"party-dark");
+  companion_options(1,false);companion_draw(output);if(!f)image(argv[2],"party-dark");
   companion_touch(0,288,224);assert(companion_touch(2,288,224));
   companion_feedback(4001);assert(companion_interval_ms()==500);companion_feedback(4001);assert(companion_interval_ms()==1000);
   assert(companion_memory()<2u*1024u*1024u);

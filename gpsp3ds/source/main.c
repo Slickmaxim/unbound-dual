@@ -533,7 +533,7 @@ static void config_load(void)
       else if (!strcmp(line, "slot"))
          opt_slot = atoi(eq) >= 0 && atoi(eq) <= 9 ? atoi(eq) : 0;
 #ifdef CP_ENABLED
-      else if (!strcmp(line, "companion_dark")) opt_cp_dark=atoi(eq)!=0;
+      else if (!strcmp(line, "companion_dark")) { opt_cp_dark=atoi(eq); if (opt_cp_dark<0||opt_cp_dark>3) opt_cp_dark=1; }
       else if (!strcmp(line, "companion_filter")) opt_cp_smooth=atoi(eq)!=0;
       else if (!strcmp(line, "interface_language")) ud_language_set_code(eq);
       else if (!strcmp(line, "companion_rom")) snprintf(opt_cp_rom,sizeof(opt_cp_rom),"%s",eq);
@@ -3216,7 +3216,7 @@ static void menu_build(int tab)
       case 1:
 #ifdef CP_ENABLED
          mrow_choice(M_CP_LANGUAGE,"Interface language",ud_language_name(),"English / Español / Deutsch / Русский. Applies to menus;\nthe game keeps its language.");
-         mrow_choice(M_CP_DARK,"Companion theme",opt_cp_dark?"Dark":"Light","PokeDaisy interface colours.\nGame sprites keep their original colours.");
+         mrow_choice(M_CP_DARK,"Companion theme",opt_cp_dark==0?"Light":opt_cp_dark==1?"Dark":opt_cp_dark==2?"Hyperspace":"Shadow","PokeDaisy interface colours.\nGame sprites keep their original colours.");
          mrow_choice(M_CP_FILTER,"Companion filtering",opt_cp_smooth?"Smooth":"Nearest","Scaling for the bottom screen's art.\nNearest keeps pixels free of blending.");
 #endif
          mrow_choice(M_SIZE, "Screen size", size_names[opt_display], "Original: sharp 1:1 pixels.\nFit: 1.5x bigger.  Stretch: fill the screen.");
@@ -3489,7 +3489,7 @@ static const char *menu_change(int id, int dir, bool has_value, int value)
          }
          companion_invalidate();
          break;
-      case M_CP_DARK: opt_cp_dark^=1;companion_options(opt_cp_dark,opt_cp_smooth);break;
+      case M_CP_DARK: opt_cp_dark=(opt_cp_dark+1)%4;companion_options(opt_cp_dark,opt_cp_smooth);break;
       case M_CP_FILTER: opt_cp_smooth^=1;companion_options(opt_cp_dark,opt_cp_smooth);break;
 #endif
       case M_SMOOTH:   CYCLEV(opt_smooth, SCALING_CHOICES); gpu_apply_filter(); preview_later(false);

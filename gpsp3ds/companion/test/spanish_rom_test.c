@@ -117,7 +117,7 @@ int main(int argc,char**argv){
  assert(pd_dex_entry(&S->game,1,&entry));
  assert(!strcmp(entry.category,english_za ? "Seed" : "Semilla"));
  assert(companion_update(1));assert(S->snap.partyCount==1&&S->snap.party[0].species==496&&S->snap.party[0].hp==34);
- companion_options(true,false);
+ companion_options(1,false);
  companion_dashboard_battery(100,false);
  ud_language_set(english_za ? UD_ENGLISH : UD_SPANISH);
  companion_draw(frame);screenshot(argv[3],"dashboard");

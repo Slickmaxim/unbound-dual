@@ -10,24 +10,41 @@
 
 #include "localization.h"
 
-// This screen's palette, dark or light (cp_dashboard_palette, applied by
-// cp_ui_draw from the DARK MODE setting). The dark values are the original
-// colours the golden shots were taken with; the light ones mirror the Bag's
-// light palette. The map panel, the logo ball, the HP bar track and the
-// charge colours stay literal: they read the same on either ground.
+// This screen's palette per theme (cp_dashboard_palette, applied by
+// cp_ui_draw from the companion theme setting): 0 light (mirrors the Bag's
+// light palette), 1 the original dark navy the golden shots were taken
+// with, 2 Hyperspace (Hoopa's violet cosmos) and 3 Shadow (plum). The map
+// panel, the logo ball, the HP bar track and the charge colours stay
+// literal: they read the same on every ground.
 static uint32_t BACKGROUND, INK, MUTED, PANEL, RIM, EDGE, BUTTON, BUTTON_LOW,
                 HEADPANEL, CUBEHEAD, SLOTPANEL, SLOTLINE, BUTTON_DOWN, DIVIDER;
+static int dash_theme_val;
 enum { DEX_ROWS = 6 };
 
-void cp_dashboard_palette(bool dark)
+void cp_dashboard_palette(int theme)
 {
-    if (dark) {
+    dash_theme_val = theme;
+    if (theme == 1) {
         BACKGROUND = 0x10192e; INK = 0xe7edf9; MUTED = 0xb0bdd5;
         PANEL = 0x28354e; RIM = 0x596988; EDGE = 0x8b99b4;
         BUTTON = 0x334766; BUTTON_LOW = 0x27364f;
         HEADPANEL = 0x1b2740; CUBEHEAD = 0x233450;
         SLOTPANEL = 0x303c56; SLOTLINE = 0x455571;
         BUTTON_DOWN = 0x495f86; DIVIDER = 0x334766;
+    } else if (theme == 2) {
+        BACKGROUND = 0x17102b; INK = 0xf2ecff; MUTED = 0xb3a6d9;
+        PANEL = 0x2a1e52; RIM = 0x6b5ca5; EDGE = 0x7a68b8;
+        BUTTON = 0x3b2c72; BUTTON_LOW = 0x2c2057;
+        HEADPANEL = 0x221743; CUBEHEAD = 0x221743;
+        SLOTPANEL = 0x2e2260; SLOTLINE = 0x4a3a85;
+        BUTTON_DOWN = 0x55439a; DIVIDER = 0x4a3a85;
+    } else if (theme == 3) {
+        BACKGROUND = 0x160a1a; INK = 0xf7eaff; MUTED = 0xc49ad4;
+        PANEL = 0x2a1230; RIM = 0x8a4d9e; EDGE = 0x9a5cb0;
+        BUTTON = 0x3a1a42; BUTTON_LOW = 0x331839;
+        HEADPANEL = 0x1f0d26; CUBEHEAD = 0x1f0d26;
+        SLOTPANEL = 0x381a40; SLOTLINE = 0x55256a;
+        BUTTON_DOWN = 0x5c2a72; DIVIDER = 0x55256a;
     } else {
         BACKGROUND = 0xecf3fb; INK = 0x182944; MUTED = 0x5a6b84;
         PANEL = 0xd7e3f2; RIM = 0x8fa3bf; EDGE = 0x7085a4;
@@ -255,7 +272,7 @@ static uint32_t dashboard_key(struct pd_canvas *c, const struct pd_game *g,
     uint32_t h = 2166136261u;
     const void* ptrs[2] = { g, art };
     int ints[10] = { c->w, c->h, s->partyCount, page, tx, ty, marker ? 1 : 0,
-                     (int) pd_rom_id(g), (int) ud_language_get(), pd_dark ? 1 : 0 };
+                     (int) pd_rom_id(g), (int) ud_language_get(), dash_theme_val };
     h = dash_hash(h, ptrs, sizeof(ptrs));
     h = dash_hash(h, ints, sizeof(ints));
     int n = s->partyCount < PD_PARTY_SIZE ? s->partyCount : PD_PARTY_SIZE;
