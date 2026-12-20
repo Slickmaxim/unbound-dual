@@ -70,13 +70,21 @@ int ui_type_badge(struct pd_canvas* c, int x, int y, int type) {
     const uint32_t* tags = pd_type_tags(ui_game);
     int tx, ty;
     if (tags && pd_type_tag_at(text, &tx, &ty)) {
-        if (c)
-            for (int r = 0; r < 12; r++)
-                for (int i = 0; i < 32; i++) {
-                    uint32_t v = tags[(ty + r) * 128 + tx + i];
-                    if (v) pd_fill(c, x + i, y + r, 1, 1, v & 0xFFFFFF);
-                }
-        return 32;
+        // An expansion type (Fairy) can match an empty cell of a Gen 3 sheet:
+        // nothing would be drawn, so fall through to the drawn badge below.
+        bool any = false;
+        for (int r = 0; r < 12 && !any; r++)
+            for (int i = 0; i < 32; i++)
+                if (tags[(ty + r) * 128 + tx + i]) { any = true; break; }
+        if (any) {
+            if (c)
+                for (int r = 0; r < 12; r++)
+                    for (int i = 0; i < 32; i++) {
+                        uint32_t v = tags[(ty + r) * 128 + tx + i];
+                        if (v) pd_fill(c, x + i, y + r, 1, 1, v & 0xFFFFFF);
+                    }
+            return 32;
+        }
     }
     int w = pd_text_width(text) + 6;
     if (!c) return w; // measuring

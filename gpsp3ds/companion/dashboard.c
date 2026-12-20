@@ -457,6 +457,10 @@ void cp_dex_draw(struct pd_ui *ui, struct pd_canvas *c, const struct pd_game *g,
         for (int t = 0; t < 32; t++) {
             const char *tn = pd_type_name(g,t);
             if (!tn[0] || !strcmp(tn,"???")) continue;
+            bool dup = false;   // some charts name two indices alike (ES Lucha)
+            for (int k = 0; k < nw && !dup; k++) dup = !strcmp(pd_type_name(g,weak_t[k]),tn);
+            for (int k = 0; k < nr && !dup; k++) dup = !strcmp(pd_type_name(g,res_t[k]),tn);
+            if (dup) continue;
             int pct = pd_type_multiplier_pct(g,t,entry.type1,entry.type2);
             if (pct > 100) { weak_t[nw] = t; weak_p[nw++] = pct; }
             else if (pct < 100) { res_t[nr] = t; res_p[nr++] = pct; }
