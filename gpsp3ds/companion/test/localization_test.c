@@ -83,7 +83,7 @@ int main(void) {
         {.kind=ROW_SLIDER,.label="Brightness",.value="60%",.vmin=-10,.vmax=10,.v=2},
         {.kind=ROW_ACTION,.label="Save state"},
         {.kind=ROW_HEADER,.label="Settings"},
-        {.kind=ROW_INFO,.label="Version",.value="Unbound Dual v0.2.1 UI Audit preview"},
+        {.kind=ROW_INFO,.label="Version",.value="Unbound Dual v0.3.0"},
     };
     const ui_menu styled={.tabs=menu_tabs,.ntabs=6,.tab=1,.rows=settings,.nrows=6,.sel=1,
         .help="Settings for this ROM.\nChanges are saved on exit."};
