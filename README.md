@@ -5,7 +5,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: GPLv3 with attribution" src="https://img.shields.io/badge/license-GPLv3-a98be5?style=flat-square"></a>
   <img alt="Platform: Nintendo 3DS" src="https://img.shields.io/badge/platform-Nintendo_3DS-8be5d0?style=flat-square">
-  <img alt="Supported ROMs: English (+Z-A), Spanish, German and Russian" src="https://img.shields.io/badge/Unbound-EN%20%2F%20ES%20%2F%20DE%20%2F%20RU%20%2B%20Z-A-c3a6ff?style=flat-square">
+  <img alt="Supported ROMs: English (+Z-A), Spanish, German and Russian" src="https://img.shields.io/badge/Unbound-EN%20%2F%20ES%20%2F%20DE%20%2F%20RU%20%2B%20Z--A-c3a6ff?style=flat-square">
   <img alt="Release v0.3.0" src="https://img.shields.io/badge/release-v0.3.0-e8bf7a?style=flat-square">
 </p>
 
@@ -31,10 +31,10 @@
 
 <p align="center">
   <img src="docs/assets/game-top.png" alt="Pokémon Unbound running on the top screen" width="640"><br>
-  <img src="docs/assets/companion-bottom.png" alt="PokeDaisy party tab showing six Pokémon with their levels and HP on the bottom screen" width="512">
+  <img src="docs/assets/companion-bottom.png" alt="PokeDaisy companion dashboard with the map, party and shortcuts on the bottom screen" width="512">
 </p>
 
-<p align="center"><sub>Top screen: Pokémon Unbound · Bottom screen: the PokeDaisy party tab in dark mode.<br>Captured on November 16, 2026. Game artwork belongs to its respective owners.</sub></p>
+<p align="center"><sub>Top screen: Pokémon Unbound · Bottom screen: the companion dashboard in Dark theme.<br>Captured on real hardware, December 2026. Game artwork belongs to their respective owners.</sub></p>
 
 ## The bottom screen
 
